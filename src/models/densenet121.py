@@ -71,16 +71,16 @@ class DenseNet121Attention(nn.Module):
             nn.Linear(256, 1),
         )
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
+    def forward(self, image_batch: torch.Tensor) -> torch.Tensor:
         """Forward: ekstraksi fitur, ReLU, attention, pooling, logit biner.
 
         Args:
-            x (torch.Tensor): Batch citra (B, 3, H, W).
+            image_batch (torch.Tensor): Batch citra (B, 3, H, W).
 
         Returns:
             torch.Tensor: Logit biner bentuk (B, 1).
         """
-        features = self.backbone.features(x)
+        features = self.backbone.features(image_batch)
         # Selaras jalur asli torchvision: norm5 diikuti ReLU sebelum pooling.
         features = torch.nn.functional.relu(features, inplace=True)
 

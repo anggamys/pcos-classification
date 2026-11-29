@@ -73,10 +73,16 @@ def describe_data_dir(data_dir: str) -> str:
             lines.append(f"  {cls}/: direktori tidak ditemukan")
             continue
 
-        files = sorted(p for p in cls_dir.iterdir() if p.is_file())
-        jpg_count = sum(1 for p in files if p.suffix == ".jpg")
-        extensions = sorted({p.suffix.lower() or "<tanpa ekstensi>" for p in files})
-        sample = ", ".join(p.name for p in files[:3])
+        files = sorted(
+            file_path for file_path in cls_dir.iterdir() if file_path.is_file()
+        )
+
+        jpg_count = sum(1 for file_path in files if file_path.suffix == ".jpg")
+        extensions = sorted(
+            {file_path.suffix.lower() or "<tanpa ekstensi>" for file_path in files}
+        )
+
+        sample = ", ".join(file_path.name for file_path in files[:3])
 
         lines.append(
             f"  {cls}/: {jpg_count} *.jpg, {len(files)} file total"
@@ -129,7 +135,7 @@ def sample_images(data_dir: str, samples_per_class: int, seed: int = 42) -> dict
             picked[cls] = unique
         else:
             idx = rng.choice(len(unique), samples_per_class, replace=False)
-            picked[cls] = [unique[i] for i in sorted(idx)]
+            picked[cls] = [unique[sample_index] for sample_index in sorted(idx)]
 
     empty_classes = [cls for cls in CLASSES if not picked[cls]]
 
@@ -244,21 +250,21 @@ def main() -> None:
     rows = []
 
     for cls in CLASSES:
-        for i, path in enumerate(picked[cls]):
+        for sample_index, path in enumerate(picked[cls]):
             row, raw, denoised, enhanced, combined = process_one(path)
             row["class"] = cls
             rows.append(row)
 
-            if i < args.figures:
+            if sample_index < args.figures:
                 save_figure(
                     raw,
                     denoised,
                     enhanced,
                     combined,
-                    fig_dir / f"{cls}_{i:02d}.png",
+                    fig_dir / f"{cls}_{sample_index:02d}.png",
                 )
 
-            print(f"{cls} {i + 1}/{len(picked[cls])}: {path.name}")
+            print(f"{cls} {sample_index + 1}/{len(picked[cls])}: {path.name}")
 
     if not rows:
         raise ValueError(
@@ -268,8 +274,8 @@ def main() -> None:
 
     # Per-image CSV
     csv_path = out_root / "quality.csv"
-    with open(csv_path, "w", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
+    with open(csv_path, "w", newline="") as output_file:
+        writer = csv.DictWriter(output_file, fieldnames=list(rows[0].keys()))
         writer.writeheader()
         writer.writerows(rows)
 
@@ -278,7 +284,12 @@ def main() -> None:
     structured = {"samples_per_class": args.samples_per_class, "classes": {}}
 
     for cls in CLASSES + ["all"]:
-        subset = [r for r in rows if cls == "all" or r["class"] == cls]
+        subset = [
+            result_row
+            for result_row in rows
+            if cls == "all" or result_row["class"] == cls
+        ]
+
         lines.append(f"{cls} (n={len(subset)})")
         structured["classes"][cls] = {"n": len(subset), "metrics": {}}
 
@@ -286,13 +297,13 @@ def main() -> None:
             if key in ("file", "class"):
                 continue
 
-            s = summarize([r[key] for r in subset])
+            metric_summary = summarize([result_row[key] for result_row in subset])
             lines.append(
-                f"{key}: mean={s['mean']:.4f} std={s['std']:.4f} "
-                f"min={s['min']:.4f} max={s['max']:.4f}"
+                f"{key}: mean={metric_summary['mean']:.4f} std={metric_summary['std']:.4f} "
+                f"min={metric_summary['min']:.4f} max={metric_summary['max']:.4f}"
             )
 
-            structured["classes"][cls]["metrics"][key] = s
+            structured["classes"][cls]["metrics"][key] = metric_summary
 
     summary = "\n".join(lines)
     (out_root / "summary.txt").write_text(summary)

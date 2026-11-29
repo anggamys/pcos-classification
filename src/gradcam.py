@@ -3,8 +3,8 @@ from typing import Any
 import matplotlib.pyplot as plt
 import numpy as np
 import torch
-import torch.nn.functional as F
 from PIL import Image
+from torch.nn import functional
 from torch.utils.data import DataLoader
 
 
@@ -83,6 +83,7 @@ class GradCAM:
                     f"(model menghasilkan {output.shape[1]} nilai; model biner "
                     "satu-logit hanya valid untuk 0)"
                 )
+
             target_score = output[0, target_class]
 
         self.model.zero_grad()
@@ -96,9 +97,9 @@ class GradCAM:
         weights = self.gradients.mean(dim=(2, 3), keepdim=True)
 
         cam = (weights * self.activations).sum(dim=1, keepdim=True)
-        cam = F.relu(cam)
+        cam = functional.relu(cam)
 
-        cam = F.interpolate(
+        cam = functional.interpolate(
             cam, size=input_tensor.shape[2:], mode="bilinear", align_corners=False
         )
 
@@ -199,7 +200,6 @@ def visualize_gradcam(
 
     if target_layer is None:
         print("Could not find target layer for Grad-CAM")
-
         return
 
     gradcam = GradCAM(model, target_layer)

@@ -86,7 +86,10 @@ class SampleImagesSuccessTests(unittest.TestCase):
 
         for cls in ("infected", "noninfected"):
             self.assertEqual(len(picked[cls]), 2)
-            self.assertEqual({p.name for p in picked[cls]}, {"a.jpg", "b.jpg"})
+            self.assertEqual(
+                {image_path.name for image_path in picked[cls]},
+                {"a.jpg", "b.jpg"},
+            )
 
 
 if __name__ == "__main__":

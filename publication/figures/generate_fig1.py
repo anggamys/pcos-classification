@@ -15,9 +15,9 @@ from matplotlib.patches import FancyBboxPatch
 OUT = Path(__file__).resolve().parent / "fig1_pipeline.png"
 
 
-def add_box(ax, x, y, width, height, title, body, face, edge):
+def add_box(ax, x_position, y_position, width, height, title, body, face, edge):
     box = FancyBboxPatch(
-        (x, y),
+        (x_position, y_position),
         width,
         height,
         boxstyle="round,pad=0.02,rounding_size=0.15",
@@ -29,8 +29,8 @@ def add_box(ax, x, y, width, height, title, body, face, edge):
 
     if body:
         ax.text(
-            x + width / 2,
-            y + height * 0.62,
+            x_position + width / 2,
+            y_position + height * 0.62,
             title,
             ha="center",
             va="center",
@@ -39,8 +39,8 @@ def add_box(ax, x, y, width, height, title, body, face, edge):
             color="#1a1a1a",
         )
         ax.text(
-            x + width / 2,
-            y + height * 0.33,
+            x_position + width / 2,
+            y_position + height * 0.33,
             body,
             ha="center",
             va="center",
@@ -50,8 +50,8 @@ def add_box(ax, x, y, width, height, title, body, face, edge):
         )
     else:
         ax.text(
-            x + width / 2,
-            y + height / 2,
+            x_position + width / 2,
+            y_position + height / 2,
             title,
             ha="center",
             va="center",
@@ -61,11 +61,11 @@ def add_box(ax, x, y, width, height, title, body, face, edge):
         )
 
 
-def add_arrow(ax, x_start, x_end, y):
+def add_arrow(ax, x_start, x_end, y_position):
     ax.annotate(
         "",
-        xy=(x_end, y),
-        xytext=(x_start, y),
+        xy=(x_end, y_position),
+        xytext=(x_start, y_position),
         arrowprops={"arrowstyle": "-|>", "color": "#333333", "linewidth": 2.2},
     )
 
@@ -88,7 +88,7 @@ def main():
         color="#1a1a1a",
     )
 
-    y = 13.0
+    y_position = 13.0
     height = 12.0
     boxes = [
         (2.0, 14.0, "Ultrasound Image", "(224 × 224 px)", "#dbeafe", "#2563eb"),
@@ -118,13 +118,13 @@ def main():
         ),
     ]
 
-    for x, width, title, body, face, edge in boxes:
-        add_box(ax, x, y, width, height, title, body, face, edge)
+    for x_position, width, title, body, face, edge in boxes:
+        add_box(ax, x_position, y_position, width, height, title, body, face, edge)
 
-    add_arrow(ax, 16.2, 19.7, y + height / 2)
-    add_arrow(ax, 39.2, 42.7, y + height / 2)
-    add_arrow(ax, 62.7, 66.2, y + height / 2)
-    add_arrow(ax, 83.7, 87.2, y + height / 2)
+    add_arrow(ax, 16.2, 19.7, y_position + height / 2)
+    add_arrow(ax, 39.2, 42.7, y_position + height / 2)
+    add_arrow(ax, 62.7, 66.2, y_position + height / 2)
+    add_arrow(ax, 83.7, 87.2, y_position + height / 2)
 
     add_box(
         ax,

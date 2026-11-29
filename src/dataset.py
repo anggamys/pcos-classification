@@ -72,16 +72,24 @@ class PCOSDataset(Dataset):
             matches = sorted(subdir_path.glob("*.jpg"))
 
             if not matches:
-                found = sorted(p for p in subdir_path.iterdir() if p.is_file())
+                found = sorted(
+                    file_path
+                    for file_path in subdir_path.iterdir()
+                    if file_path.is_file()
+                )
+
                 extensions = sorted(
-                    {p.suffix.lower() or "<tanpa ekstensi>" for p in found}
+                    {
+                        file_path.suffix.lower() or "<tanpa ekstensi>"
+                        for file_path in found
+                    }
                 )
 
                 if found:
                     detail = (
                         f"Ditemukan {len(found)} file lain (ekstensi: "
                         f"{', '.join(extensions)}; contoh: "
-                        f"{', '.join(p.name for p in found[:3])})."
+                        f"{', '.join(file_path.name for file_path in found[:3])})."
                     )
                 else:
                     detail = "Direktori kosong."
@@ -132,6 +140,7 @@ class PCOSDataset(Dataset):
             "unique": len(unique),
             "removed": raw - len(unique),
         }
+
         print(
             f"Dedup md5: {raw} citra mentah, {len(unique)} unik, "
             f"{raw - len(unique)} salinan identik dibuang"
@@ -217,6 +226,7 @@ class TransformedSubset(Dataset):
         img, label = self.dataset[self.indices[idx]]
         if self.transform:
             img = self.transform(img)
+
         return img, label
 
 

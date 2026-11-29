@@ -26,6 +26,7 @@ from sklearn.metrics import accuracy_score, f1_score, roc_auc_score
 _PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(_PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(_PROJECT_ROOT))
+
 _EXPERIMENTS_DIR = Path(__file__).resolve().parent
 if str(_EXPERIMENTS_DIR) not in sys.path:
     sys.path.insert(0, str(_EXPERIMENTS_DIR))
@@ -48,6 +49,7 @@ def predict(model, dataset, indices, batch_size, device):
         batch_indices = indices[start : start + batch_size]
         images = []
         batch_labels = []
+
         for index in batch_indices:
             image, label = dataset[int(index)]
             images.append(image)
@@ -64,6 +66,7 @@ def predict(model, dataset, indices, batch_size, device):
 def metric_row(labels, probabilities):
     """Compute accuracy, F1, AUC, and confusion counts."""
     predictions = (probabilities > 0.5).astype(int)
+
     if len(np.unique(labels)) < 2:
         auc = float("nan")
     else:
@@ -96,12 +99,17 @@ def bootstrap(labels, probabilities, repetitions, seed=42):
         model_id: {"accuracy": [], "f1": [], "auc": []} for model_id in model_ids
     }
 
-    differences = {f"{a}-{b}": {"accuracy": [], "f1": [], "auc": []} for a, b in PAIRS}
-    n = len(labels)
+    differences = {
+        f"{first_model_id}-{second_model_id}": {"accuracy": [], "f1": [], "auc": []}
+        for first_model_id, second_model_id in PAIRS
+    }
+
+    sample_count = len(labels)
 
     for _ in range(repetitions):
-        index = rng.integers(0, n, n)
+        index = rng.integers(0, sample_count, sample_count)
         resampled_labels = labels[index]
+
         if len(np.unique(resampled_labels)) < 2:
             continue
 
@@ -118,13 +126,13 @@ def bootstrap(labels, probabilities, repetitions, seed=42):
             for metric in values[model_id]:
                 samples[model_id][metric].append(values[model_id][metric])
 
-        for a, b in PAIRS:
-            if a not in values or b not in values:
+        for first_model_id, second_model_id in PAIRS:
+            if first_model_id not in values or second_model_id not in values:
                 continue
 
-            for metric in values[a]:
-                differences[f"{a}-{b}"][metric].append(
-                    values[a][metric] - values[b][metric]
+            for metric in values[first_model_id]:
+                differences[f"{first_model_id}-{second_model_id}"][metric].append(
+                    values[first_model_id][metric] - values[second_model_id][metric]
                 )
 
     def summarize(values):
@@ -152,10 +160,10 @@ def bootstrap(labels, probabilities, repetitions, seed=42):
     }
 
 
-def mcnemar(labels, probabilities, a, b):
+def mcnemar(labels, probabilities, first_model_id, second_model_id):
     """Exact McNemar test comparing two models on the same samples."""
-    prediction_a = (probabilities[a] > 0.5).astype(int)
-    prediction_b = (probabilities[b] > 0.5).astype(int)
+    prediction_a = (probabilities[first_model_id] > 0.5).astype(int)
+    prediction_b = (probabilities[second_model_id] > 0.5).astype(int)
     a_correct = prediction_a == labels
     b_correct = prediction_b == labels
     a_only = int((a_correct & ~b_correct).sum())
@@ -274,17 +282,20 @@ def main() -> None:
     clean = nearest > args.threshold
     comparisons = {}
 
-    for a, b in PAIRS:
-        if a not in probabilities or b not in probabilities:
+    for first_model_id, second_model_id in PAIRS:
+        if first_model_id not in probabilities or second_model_id not in probabilities:
             continue
 
-        comparisons[f"{a}-{b}"] = {
-            "full": mcnemar(labels, probabilities, a, b),
+        comparisons[f"{first_model_id}-{second_model_id}"] = {
+            "full": mcnemar(labels, probabilities, first_model_id, second_model_id),
             "clean": mcnemar(
                 labels[clean],
-                {a: probabilities[a][clean], b: probabilities[b][clean]},
-                a,
-                b,
+                {
+                    first_model_id: probabilities[first_model_id][clean],
+                    second_model_id: probabilities[second_model_id][clean],
+                },
+                first_model_id,
+                second_model_id,
             ),
         }
 

@@ -191,8 +191,10 @@ def _run_pipeline(args: argparse.Namespace, config: dict) -> None:
         attention_type=args.attention,
     )
 
-    total_params = sum(p.numel() for p in model.parameters())
-    trainable_params = sum(p.numel() for p in model.parameters() if p.requires_grad)
+    total_params = sum(parameter.numel() for parameter in model.parameters())
+    trainable_params = sum(
+        parameter.numel() for parameter in model.parameters() if parameter.requires_grad
+    )
 
     print(f"Total params: {total_params:,}")
     print(f"Trainable params: {trainable_params:,}")

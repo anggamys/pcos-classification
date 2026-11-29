@@ -39,8 +39,14 @@ def make_image_dir(directory: Path, count: int, size: int = 32) -> None:
     for index in range(count):
         # Seed unik per (nama dir, indeks) agar tidak ada duplikat md5
         # antar-direktori yang menguji jalur dedup tanpa sengaja.
-        rng = np.random.default_rng([index, *[ord(c) for c in directory.name]])
+        directory_seed = [
+            index,
+            *[ord(directory_character) for directory_character in directory.name],
+        ]
+
+        rng = np.random.default_rng(directory_seed)
         arr = (rng.random((size, size)) * 255).astype(np.uint8)
+
         Image.fromarray(arr).convert("RGB").save(directory / f"img_{index}.jpg")
 
 
@@ -282,9 +288,9 @@ class _MockBackboneModel(torch.nn.Module):
         self.pool = torch.nn.AdaptiveAvgPool2d(1)
         self.fc = torch.nn.Linear(4, outputs)
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        x = torch.relu(self.denseblock4(x))
-        return self.fc(self.pool(x).flatten(1))
+    def forward(self, feature_tensor: torch.Tensor) -> torch.Tensor:
+        feature_tensor = torch.relu(self.denseblock4(feature_tensor))
+        return self.fc(self.pool(feature_tensor).flatten(1))
 
 
 class GradCAMFailurePaths(unittest.TestCase):

@@ -119,7 +119,11 @@ def main() -> None:
 
     with Pool(args.workers) as pool:
         hashes = np.array(pool.map(phash, paths, chunksize=64), dtype=np.uint64)
-        train_gray = pool.map(gray128, [paths[i] for i in train], chunksize=16)
+        train_gray = pool.map(
+            gray128,
+            [paths[image_index] for image_index in train],
+            chunksize=16,
+        )
 
     test_hash = hashes[test]
     train_hash = hashes[train]
@@ -240,6 +244,7 @@ def main() -> None:
         f"({result['split']['test_healthy']} healthy, "
         f"{result['split']['test_pcos']} PCOS)"
     )
+
     for threshold in thresholds:
         item = distribution[str(threshold)]
         print(
@@ -247,6 +252,7 @@ def main() -> None:
             f"({100 * item['fraction']:.1f}%) "
             f"random={100 * item['random_fraction']:.2f}%"
         )
+
     print(f"Saved {output}")
 
 

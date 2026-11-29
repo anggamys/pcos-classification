@@ -28,8 +28,8 @@ class _TinyNet(nn.Module):
         super().__init__()
         self.net = nn.Linear(4, 1)
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        return self.net(x)
+    def forward(self, feature_tensor: torch.Tensor) -> torch.Tensor:
+        return self.net(feature_tensor)
 
 
 class _FakeBaseDataset(Dataset):
@@ -144,7 +144,10 @@ class TrainPosWeightIntegrationTests(unittest.TestCase):
         history = self._run_train()
 
         self.assertTrue(
-            all(torch.isfinite(torch.tensor(v)) for v in history["train_loss"])
+            all(
+                torch.isfinite(torch.tensor(loss_value))
+                for loss_value in history["train_loss"]
+            )
         )
 
         checkpoint = torch.load(

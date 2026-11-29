@@ -33,6 +33,7 @@ import torch
 _PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(_PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(_PROJECT_ROOT))
+
 _EXPERIMENTS_DIR = Path(__file__).resolve().parent
 if str(_EXPERIMENTS_DIR) not in sys.path:
     sys.path.insert(0, str(_EXPERIMENTS_DIR))
@@ -111,6 +112,7 @@ def parse_metrics(stdout: str) -> dict:
     for key, pattern in METRIC_RE.items():
         match = pattern.search(stdout)
         metrics[key] = float(match.group(1)) if match else None
+
     return metrics
 
 
@@ -126,7 +128,7 @@ def model_stats(attention: str, repeats: int = 20) -> tuple[int, float]:
     """
     model = DenseNet121Attention(pretrained=False, attention_type=attention)
     model.eval()
-    total_params = sum(p.numel() for p in model.parameters())
+    total_params = sum(parameter.numel() for parameter in model.parameters())
     sample_input = torch.randn(1, 3, 224, 224)
 
     with torch.no_grad():
@@ -240,7 +242,7 @@ def benchmark_latency(
         model.eval()
         models[attention] = model
         stats[attention] = {
-            "total_params": sum(p.numel() for p in model.parameters()),
+            "total_params": sum(parameter.numel() for parameter in model.parameters()),
             "samples_ms": [],
         }
 
@@ -304,6 +306,7 @@ def load_or_measure_latency(
         "torch_num_threads": torch.get_num_threads(),
         "per_attention": benchmark_latency(attention_types, rounds, repeats),
     }
+
     path.write_text(json.dumps(payload, indent=2))
 
     print(f"Saved {path}")

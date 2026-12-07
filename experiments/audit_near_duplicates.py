@@ -1,8 +1,10 @@
-"""Audit near-duplicate leakage under the project's image-level split.
+"""Audit cross-split perceptual similarity under the image-level split.
 
 Reproduces PCOSDataset sample ordering, md5 deduplication, and
-torch.randperm(seed=42), then compares a 64-bit perceptual hash of every
-test image against every training image.
+torch.randperm(seed=42), then compares each test image's 64-bit perceptual
+hash with all training images. It also holds the observed test images fixed
+and resamples equal-size training sets from the non-test pool. This reference
+captures the multiple-candidate minimum and is not an independent-image null.
 
 Usage:
     .venv/bin/python experiments/audit_near_duplicates.py \
@@ -24,7 +26,8 @@ from scipy.fftpack import dct
 
 SIZE = 32
 HASH_BITS = 64
-RANDOM_PAIRS = 200_000
+REFERENCE_SPLITS = 200
+REFERENCE_SEED = 0
 SPLIT_SEED = 42
 TRAIN_RATIO = 0.70
 VAL_RATIO = 0.15
@@ -95,6 +98,62 @@ def popcount(values: np.ndarray) -> np.ndarray:
     return np.bitwise_count(values).astype(np.int32)
 
 
+def conditional_train_resampling_reference(
+    hashes: np.ndarray,
+    observed_test: np.ndarray,
+    train_n: int,
+    thresholds: list[int],
+    n_splits: int = REFERENCE_SPLITS,
+    seed: int = REFERENCE_SEED,
+) -> dict:
+    """Hold test identities fixed and resample an equal-size training set.
+
+    Each observed test image is compared with all hashes in a randomly sampled
+    training set of the same size as the actual one. Training candidates are
+    drawn without replacement from the observed train+validation pool; the
+    remainder is validation. This is a conditional split reference, not a
+    null distribution for independent images or a patient-level split.
+    """
+    total = len(hashes)
+    pairwise = np.empty((total, total), dtype=np.uint8)
+    chunk_size = 256
+    for start in range(0, total, chunk_size):
+        stop = min(start + chunk_size, total)
+        distances = popcount(hashes[start:stop, None] ^ hashes[None, :])
+        pairwise[start:stop] = distances.astype(np.uint8)
+
+    candidate_pool = np.setdiff1d(np.arange(total), observed_test, assume_unique=True)
+    generator = np.random.default_rng(seed)
+    fractions = {threshold: [] for threshold in thresholds}
+    for _ in range(n_splits):
+        train = generator.choice(candidate_pool, size=train_n, replace=False)
+        nearest = pairwise[np.ix_(observed_test, train)].min(axis=1)
+        for threshold in thresholds:
+            fractions[threshold].append(float((nearest <= threshold).mean()))
+
+    return {
+        "method": (
+            "Observed test identities held fixed; training candidates are "
+            "resampled without replacement from the observed train+validation "
+            "pool, with the remaining candidates assigned to validation. This "
+            "conditional split reference is not an independent-image null."
+        ),
+        "candidate_pool_size": int(len(candidate_pool)),
+        "training_candidates": int(train_n),
+        "validation_remainder": int(len(candidate_pool) - train_n),
+        "n_splits": n_splits,
+        "seed": seed,
+        "thresholds": {
+            str(threshold): {
+                "median_fraction": float(np.median(values)),
+                "q025_fraction": float(np.quantile(values, 0.025)),
+                "q975_fraction": float(np.quantile(values, 0.975)),
+            }
+            for threshold, values in fractions.items()
+        },
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data-dir", default="datasets")
@@ -132,20 +191,22 @@ def main() -> None:
     nearest_index = distances.argmin(axis=1)
     nearest_class = labels[train][nearest_index]
 
-    rng = np.random.default_rng(0)
-    random_test = rng.integers(0, len(test), RANDOM_PAIRS)
-    random_train = rng.integers(0, len(train), RANDOM_PAIRS)
-    random_distances = popcount(test_hash[random_test] ^ train_hash[random_train])
-
     thresholds = [0, 2, 4, 6, 8, 10, 12, 16, 20]
+    reference = conditional_train_resampling_reference(
+        hashes,
+        observed_test=test,
+        train_n=len(train),
+        thresholds=thresholds,
+    )
     distribution = {}
     for threshold in thresholds:
         count = int((nearest <= threshold).sum())
         distribution[str(threshold)] = {
             "count": count,
             "fraction": count / len(test),
-            "random_fraction": float((random_distances <= threshold).mean()),
         }
+
+    rng = np.random.default_rng(0)
 
     # Pixel-level check for the closest hash matches.
     pixel_checks = {}
@@ -195,22 +256,23 @@ def main() -> None:
             "split_seed": SPLIT_SEED,
             "train_ratio": TRAIN_RATIO,
             "val_ratio": VAL_RATIO,
-            "random_pairs": RANDOM_PAIRS,
+            "threshold_grid": thresholds,
+            "thresholds_are_descriptive": True,
         },
+        "conditional_train_resampling_reference": reference,
         "dedup": dedup_stats,
         "split": {
             "train": len(train),
+            "train_healthy": int((labels[train] == 0).sum()),
+            "train_pcos": int((labels[train] == 1).sum()),
             "val": len(val),
+            "val_healthy": int((labels[val] == 0).sum()),
+            "val_pcos": int((labels[val] == 1).sum()),
             "test": len(test),
             "test_healthy": int((labels[test] == 0).sum()),
             "test_pcos": int((labels[test] == 1).sum()),
         },
         "distribution": distribution,
-        "random_distance_quantiles": {
-            "q05": float(np.quantile(random_distances, 0.05)),
-            "q50": float(np.quantile(random_distances, 0.50)),
-            "q95": float(np.quantile(random_distances, 0.95)),
-        },
         "nearest_distance": {
             "median": float(np.median(nearest)),
             "min": int(nearest.min()),
@@ -247,10 +309,14 @@ def main() -> None:
 
     for threshold in thresholds:
         item = distribution[str(threshold)]
+        reference_item = reference["thresholds"][str(threshold)]
         print(
             f"  <= {threshold:2d}: {item['count']:3d} "
             f"({100 * item['fraction']:.1f}%) "
-            f"random={100 * item['random_fraction']:.2f}%"
+            f"train-resampling median="
+            f"{100 * reference_item['median_fraction']:.1f}% "
+            f"[{100 * reference_item['q025_fraction']:.1f}, "
+            f"{100 * reference_item['q975_fraction']:.1f}]"
         )
 
     print(f"Saved {output}")

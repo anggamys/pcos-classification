@@ -80,7 +80,7 @@ def main():
         53,
         38.8,
         "End-to-End PCOS Classification Pipeline with Preprocessing, "
-        "Ovarian ROI Generation, and Attention",
+        "Dark-Region Candidate ROI, and Attention",
         ha="center",
         va="center",
         fontsize=13.5,
@@ -91,20 +91,20 @@ def main():
     y_position = 13.0
     height = 12.0
     boxes = [
-        (2.0, 14.0, "Ultrasound Image", "(224 × 224 px)", "#dbeafe", "#2563eb"),
+        (2.0, 14.0, "Ultrasound Image", "(original resolution)", "#dbeafe", "#2563eb"),
         (
             20.0,
             19.0,
             "Preprocessing",
-            "• BayesShrink Denoising\n• Optional CLAHE",
+            "• CLAHE (E3–E6)\n• BayesShrink Denoising",
             "#e5e7eb",
             "#4b5563",
         ),
         (
             43.0,
             19.5,
-            "Unsupervised Ovarian\nROI Mask",
-            "(Dark-Region Otsu +\nMorphology)",
+            "Dark-Region Candidate\nROI Mask",
+            "(Otsu + Morphology,\nE4/E5)",
             "#ffedd5",
             "#ea580c",
         ),

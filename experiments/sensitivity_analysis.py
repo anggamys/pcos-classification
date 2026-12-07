@@ -265,21 +265,28 @@ def main() -> None:
 
         rows[experiment_id] = {
             "full": metric_row(labels, probability),
-            "clean": metric_row(
+            "low_similarity": metric_row(
                 labels[nearest > args.threshold], probability[nearest > args.threshold]
             ),
         }
 
         print(
             f"{experiment_id}: full acc={rows[experiment_id]['full']['accuracy']:.4f} "
-            f"clean acc={rows[experiment_id]['clean']['accuracy']:.4f}",
+            f"low_similarity acc={rows[experiment_id]['low_similarity']['accuracy']:.4f}",
             flush=True,
         )
 
     if labels is None:
         raise SystemExit("No checkpoints were evaluated.")
 
-    clean = nearest > args.threshold
+    low_similarity = nearest > args.threshold
+    low_similarity_probabilities = {
+        experiment_id: probability[low_similarity]
+        for experiment_id, probability in probabilities.items()
+    }
+    low_similarity_bootstrap = bootstrap(
+        labels[low_similarity], low_similarity_probabilities, args.bootstrap, seed=43
+    )
     comparisons = {}
 
     for first_model_id, second_model_id in PAIRS:
@@ -288,11 +295,11 @@ def main() -> None:
 
         comparisons[f"{first_model_id}-{second_model_id}"] = {
             "full": mcnemar(labels, probabilities, first_model_id, second_model_id),
-            "clean": mcnemar(
-                labels[clean],
+            "low_similarity": mcnemar(
+                labels[low_similarity],
                 {
-                    first_model_id: probabilities[first_model_id][clean],
-                    second_model_id: probabilities[second_model_id][clean],
+                    first_model_id: probabilities[first_model_id][low_similarity],
+                    second_model_id: probabilities[second_model_id][low_similarity],
                 },
                 first_model_id,
                 second_model_id,
@@ -301,13 +308,14 @@ def main() -> None:
 
     result = {
         "threshold_distance": args.threshold,
-        "clean_rule": f"nearest perceptual-hash distance > {args.threshold}",
-        "clean_n": int(clean.sum()),
-        "clean_healthy": int((labels[clean] == 0).sum()),
-        "clean_pcos": int((labels[clean] == 1).sum()),
+        "low_similarity_rule": f"nearest perceptual-hash distance > {args.threshold}",
+        "low_similarity_n": int(low_similarity.sum()),
+        "low_similarity_healthy": int((labels[low_similarity] == 0).sum()),
+        "low_similarity_pcos": int((labels[low_similarity] == 1).sum()),
         "models": rows,
         "mcnemar": comparisons,
         "bootstrap": bootstrap(labels, probabilities, args.bootstrap),
+        "bootstrap_low_similarity_subset": low_similarity_bootstrap,
     }
 
     output = Path(args.out)

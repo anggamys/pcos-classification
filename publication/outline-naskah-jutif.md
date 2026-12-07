@@ -10,21 +10,22 @@ Sumber konten: `references/kajian-literatur-gap-hipotesis.md` (sumber tunggal na
 | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
 | Bahasa isi                  | Indonesia (judul/abstrak/kata kunci Inggris) atau full Inggris                                                                                                                                                       | Dikunci: Indonesia, judul/abstrak/kata kunci Inggris |
 | Cara tulis                  | Edit langsung `JUTIF-Template.docx`                                                                                                                                                                                  | Sesuai saran panduan                                 |
-| Bagian Result               | E1–E6 selesai; Draf 4 memuat angka riil, audit near-duplicate, bootstrap CI, dan 28 referensi terverifikasi                                                                                                          | Selesai — sisa metadata penulis                      |
-| Framing replikasi Artikel 1 | Dilaporkan sebagai re-run independen yang gagal valid (karena dedup + placement fix), bukan replikasi sukses; angka lama (99,72%) TIDAK dipakai sebagai hasil valid karena test set lama terkontaminasi 81% duplikat | Sudah diputuskan di README                           |
+| Bagian Result               | E1–E6 selesai; draf revisi memuat audit pHash dengan referensi split berukuran sama dan bootstrap subset kemiripan rendah                                                                                         | Revisi metode dan framing selesai; metadata penulis masih kosong |
+| Framing replikasi Artikel 1 | Angka awal 99,72% dan klaim duplikasi 81% tidak dimasukkan sebagai hasil naskah karena artefak audit awal tidak tersedia untuk verifikasi                                                                              | Disimpan sebagai catatan internal, bukan bukti artikel |
 | Sudut evaluasi              | Analisis Citra Medis (performa diagnostik + interpretabilitas); PSNR/SSIM dari sisi PCD dilaporkan sebagai bukti deskriptif H1, bukan cerita utama                                                                   | Sesuai README proyek                                 |
 
 ## Judul (≤ 20 kata, Inggris, tanpa nama studi kasus)
 
-Kandidat 1 (18 kata, dipakai di Draf 4):
+Judul yang digunakan (19 kata):
 
-> **Impact of Wavelet Denoising and Unsupervised Ovarian ROI Generation on PCOS
-> Classification from Ultrasound Images Using Attention-Based DenseNet-121**
+> **Impact of Wavelet Denoising and Unsupervised Dark-Region Candidate ROI
+> Generation on PCOS Classification from Ultrasound Images Using Attention-Based
+> DenseNet-121**
 
-Kandidat 2 (15 kata, menonjolkan perbandingan attention = gap G4):
+Alternatif judul (14 kata, menonjolkan perbandingan attention):
 
-> **Ovarian-ROI-Focused Preprocessing and Attention Mechanism Comparison for
-> PCOS Ultrasound Classification with Grad-CAM**
+> **Dark-Region Candidate ROI and Attention Mechanism Comparison for PCOS
+> Ultrasound Classification with Grad-CAM**
 
 Catatan: kata "Grad-CAM" di judul opsional; cukup di abstrak/kata kunci bila ingin judul fokus metode.
 
@@ -42,26 +43,23 @@ Lima gerakan, masing-masing 1–2 kalimat:
    terdahulu memakai attention tanpa ablasi denoising dan tanpa membandingkan
    mekanisme attention.
 2. **Tujuan**: mengukur pengaruh wavelet denoising (BayesShrink) dan
-   pembangkitan ROI ovarium unsupervised terhadap performa DenseNet-121 +
-   Attention, serta membandingkan self-attention vs CBAM.
-3. **Metode**: ablation study enam konfigurasi (E1–E6) pada PCOS-XAI dataset
-   (3.996 citra unik pasca deduplikasi md5; rasio kelas 4:1 ditangani pos_weight
-   BCE), split 70/15/15 dengan seed tetap; metrik Accuracy/F1/Specificity/AUC +
-   Grad-CAM.
-4. **Hasil**: denoising menaikkan akurasi 97.67% → 98.17% (H1 diterima,
-   bukti lemah); pembangkitan ROI menaikkan F1 96.43% → 98.09% (H2 diterima);
-   masked mencapai 98.67%/AUC 0.9980 (deskriptif); CBAM lebih ringan 35.6%
-   tetapi lebih lambat 17.0% (H3 ditolak). Audit perceptual hash menemukan
-   56.7% citra uji punya tetangga dekat di train; pada 157 citra paling tidak
-   mirip, keunggulan F1 menyusut ke 0.47 poin.
-5. **Temuan/dampak**: ablasi preprocessing yang tidak dilakukan Artikel 1/2,
-   bukti bahwa jumlah parameter bukan proksi latensi pada skrining
-   low-resource, dan peringatan bahwa deduplikasi byte saja tidak menghapus
-   near-duplicate perseptual.
+   pembangkitan ROI kandidat area gelap terhadap DenseNet-121 + attention,
+   serta membandingkan self-attention dengan CBAM.
+3. **Metode**: enam konfigurasi E1–E6 pada PCOS-XAI (3.996 citra unik setelah
+   deduplikasi MD5; split acak non-stratified 70/15/15; kelas train 2.236 PCOS
+   dan 561 sehat); metrik klasifikasi, latensi model, dan Grad-CAM.
+4. **Hasil**: H1 diterima menurut aturan operasional, tetapi bukti statistik
+   lemah; H2 diterima secara operasional meski selisih AUC kecil; E5 adalah
+   pembanding sekunder; H3 ditolak terutama karena latensi. pHash split aktual
+   dibandingkan dengan 200 split acak berukuran sama; pada 157 citra dengan
+   jarak minimum >10, paired-bootstrap F1 E4−E3 memiliki CI yang mencakup nol.
+5. **Temuan/dampak**: perbandingan ini terbatas pada benchmark tingkat citra;
+   tidak membuktikan generalisasi pasien-independen atau validitas anatomis
+   mask kandidat area gelap.
 
-Kata kunci (3–6, alfabetis, Inggris), draf: Attention Mechanism, CBAM,
-Deep Learning, Ovarian ROI Generation, Polycystic Ovary Syndrome, Ultrasound
-Classification. (Urutkan alfabetis final.)
+Kata kunci (3–6, alfabetis, Inggris): Attention Mechanism; CBAM;
+Dark-Region Candidate ROI; Deep Learning; Polycystic Ovary Syndrome;
+Ultrasound Classification.
 
 ## Sistematika bab (judul eksplisit, maksimal 2 level; total ±4.000–5.000 kata di luar abstrak/referensi)
 
@@ -94,52 +92,47 @@ Introduction tanpa bab sendiri.
 
 ### 3. Proposed Method (20–30% → ±1.200–1.700 kata)
 
-Judul eksplisit, mis.: "Follicle-Focused Deep Learning Pipeline for PCOS
-Classification".
+Judul: dark-region candidate ROI generation; hindari klaim segmentasi atau
+deteksi ovarium tervalidasi.
 
-3.1 **Dataset and Deduplication** — PCOS-XAI 11.784 citra mentah → dedup md5
-keep-first → 3.996 unik (3.184 PCOS, 812 sehat; rasio 4:1). Table 1: distribusi
-sebelum/sesudah dedup. Jelaskan kenapa dedup wajib (81% test set lama punya
-salinan identik di train).
+3.1 **Dataset and Deduplication** — PCOS-XAI 11.784 citra mentah → MD5
+keep-first → 3.996 unik (3.184 PCOS, 812 sehat). Split acak non-stratified
+70/15/15 seed 42; laporkan distribusi kelas tiap split dan keterbatasan label
+serta metadata pasien yang tidak tersedia.
 
-3.2 **Preprocessing Pipeline** — resize 224 → (CLAHE opsional) → BayesShrink
-denoising → segmen opsional. Persamaan wajib via equation editor (bukan
-gambar), bernomor kanan atas, dirujuk di teks: (1) threshold adaptif
-BayesShrink σ; (2) rumus CLAHE bila sempit. Fig. 1: diagram pipeline
-(tulis semua teks dalam Inggris, ±300 dpi).
+3.2 **Preprocessing Pipeline** — RGB; CLAHE lebih dahulu pada E3–E6, lalu
+BayesShrink; mask sementara dihitung pada kanvas 224×224; crop/masking pada
+ukuran asal; transformasi model dan normalisasi ImageNet setelahnya. Fig. 1
+menunjukkan ROI kandidat area gelap dan mode input.
 
-3.3 **Unsupervised Ovarian ROI Generation and Input Modes** — Otsu/adaptive +
-morfologi + hapus komponen tepi + fallback persentil gelap saat Otsu menangkap
-background (coverage > 50%). Mask adalah detektor area gelap, bukan segmentasi
-folikel anatomis. Definisi 3 mode input: full / ROI crop / masked.
-Table 2: ringkas mode input.
+3.3 **Dark-Region Candidate ROI Generation and Input Modes** — E4/E5 Otsu
+saja; 224×224, 256 bin, opening disk r=2, closing disk r=3, buang komponen
+tepi, min-area 80, fallback persentil 15 jika coverage >50%; mask kosong
+mengembalikan citra asal. Adaptive threshold dan hole filling tidak digunakan
+dalam eksperimen utama.
 
-3.4 **Attention Mechanisms and Backbone** — DenseNet-121 + tiga keluarga
-attention (Self-attention pada token spasial 7×7 sebelum pooling; SE-Net/CBAM
-pada peta fitur 2D; Transformer patch-based). Formula scaled dot-product
-attention + pos_weight BCE. Table 3: parameter tiap opsi
-(Self-Attention 11.4M; SE/CBAM 7.3M; Transformer 32.4M).
+3.4 **Attention Mechanisms and Backbone** — hanya self-attention dan CBAM
+dievaluasi. Self-attention: peta fitur 1024×7×7, 49 token, 8 head; CBAM:
+reduction 16 dan kernel spatial 7×7. SE-Net dan transformer hanya disebut
+sebagai kandidat yang tidak dievaluasi.
 
 3.5 **Training Protocol and Class Imbalance Handling** — Adam (lr 1e-4,
-weight decay 1e-4), AMP, early stopping patience 10, ReduceLROnPlateau,
-augmentasi (rotasi 15°, flip horizontal, RandomResizedCrop); pos_weight BCE
-(rasio n_neg/n_pos dari train split saja, tanpa resampling) agar akurasi tidak
-menyesatkan pada rasio 4:1.
+weight decay 1e-4), 30 epoch maksimum, AMP, early stopping berdasar val loss
+(patience 10), scheduler (patience 5, factor 0.5), augmentasi lengkap, dan
+bobot loss n_neg/n_pos dari train split saja.
 
-3.6 **Hypotheses, Experiment Matrix, and Evaluation Metrics** — Table 4:
-matriks E1–E6 (dari `experiments/experiments.yml`) + pemetaan ke hipotesis
-H1–H3 dan kriteria kesuksesan deskriptif (toleransi 0.005; satu split sehingga
-tanpa uji signifikansi formal — nyatakan dari awal). Metrik: Accuracy,
-Precision, Recall, F1, Specificity, AUC, params, latency CPU
-(`infer_ms_cpu`); PSNR/SSIM dari `evaluate_quality.py` sebagai bukti deskriptif
-PCD. Sertakan 4 batasan: (a) tanpa mask GT → segmentasi bukan pengukuran Dice
-klinis; (b) satu seed (42), toleransi verdict ≈ rentang noise run-to-run;
-(c) split level citra, berpotensi frame dari video yang sama tak terdeteksi
-hash; (d) satu run per eksperimen.
+3.6 **Hypotheses, Experiment Matrix, and Evaluation Metrics** — Table 4
+memetakan E1–E6 ke H1–H3. Laporkan threshold klasifikasi 0.5; bootstrap
+berpasangan 5.000 resample (seed 42 penuh, seed 43 subset, tidak stratified);
+McNemar exact dengan discordant counts dan tanpa koreksi berganda. Latensi
+model-only, CPU identity/thread tidak tercatat. Audit pHash memakai 200
+resampling train set dari train+validasi dengan identitas test tetap. Nyatakan
+keterbatasan single seed, split image-level, mask tanpa anotasi anatomis, dan
+label klinis yang tidak diverifikasi.
 
 Catatan JUTIF: state of the art masuk di bagian ini — sertakan singkat kenapa
 pilihan lain (MBBO, SMOTE, EfficientNet-B3 pada Artikel 2) berada di luar scope
-(fokus: wavelet denoising, pembangkitan ROI ovarium, DenseNet-121 + Attention,
+(fokus: wavelet denoising, pembangkitan ROI kandidat area gelap, DenseNet-121 + Attention,
 Grad-CAM).
 
 ### 4. Results and Discussion (50–65% → ±2.400–3.200 kata)
@@ -158,15 +151,14 @@ Tabel/gambar rencana:
 - Fig. 2: contoh hasil pembangkitan ROI (original → mask → ROI crop).
 - Fig. 3: kurva ROC + confusion matrix model utama.
 - Fig. 4: Grad-CAM overlay untuk menunjukkan batas interpretasi (peta fitur
-  7×7, blob kasar tingkat ovarium, bukan bukti folikel individual).
+  7×7; blob kasar, bukan bukti deteksi anatomi).
 
   4.1 **Denoising Effect on Image Quality and Classification (E1 vs E2)** — dari
   verdict H1; sisipkan Table 5 dan Fig. 2 bila relevan.
 
-  4.2 **Effect of Ovarian ROI Generation on Classification (E3 vs E4 vs E5)** —
-  verdict H2; E4 (ROI crop Otsu) adalah varian prespecified dengan AUC sebagai
-  metrik utama; E5 (masked) pelaporan deskriptif saja (bukan pemilihan varian
-  terbaik di atas test set).
+  4.2 **Effect of Dark-Region Candidate ROI on Classification (E3 vs E4 vs E5)** —
+  H2 dinilai dari E4 vs E3; AUC rule operational dengan CI eksplisit; E5
+  sekunder, dan uji E5–E4 ditandai eksploratif tanpa koreksi berganda.
 
   4.3 **Accuracy–Efficiency Trade-off of Attention Mechanisms (E4 vs E6)** —
   verdict H3; bandingkan parameter + `infer_ms_cpu`.
@@ -175,18 +167,17 @@ Tabel/gambar rencana:
   (bukan sampel representatif); peta fitur 7×7 hanya mendukung klaim tingkat
   area ovarium, bukan folikel individual; jangan klaim keselarasan mask.
 
-  4.5 **Perceptual Near-Duplicate Audit and Sensitivity** — pHash 64-bit,
-  jarak Hamming ke train, baseline pasangan acak, metrik pada subset bersih;
-  test set tidak independen secara ketat.
+  4.5 **Perceptual-Hash Similarity Audit and Sensitivity** — minimum Hamming
+  distance per test image vs 2.797 train images; compare with 200 train-set
+  resamples from train+validation while fixing test identities; low-similarity
+  subset pHash > 10, paired F1 bootstrap CI; no independent-image null claim.
 
-  4.6 **Comparison with Prior Studies** — sebutkan konteks angka Artikel 1
-  (99.13%) dan Artikel 2 (94.8%) TANPA klaim mengalahkan; Artikel 1
-  mempertahankan duplikasi (>1.956 kelompok) dan tidak melaporkan deduplikasi,
-  sehingga protokol tidak sebanding.
+  4.6 **Comparison with Prior Studies** — report Tiwari dkk. [4] and Sundari
+  dkk. [5] as context only; state that protocols/datasets are not equivalent.
 
-  4.7 **Threats to Validity and Limitations** — near-duplicate perseptual;
-  satu-seed pada toleransi 0.005; G1–G3 di luar scope; replikasi lama tidak
-  valid sebagai justifikasi desain.
+  4.7 **Threats to Validity and Limitations** — image-level split, no patient
+  identifiers or clinically verified label provenance in local materials,
+one run per configuration, unvalidated mask, model-only latency.
 
 Angka bagian ini sudah terisi di Draf 4 dan dilacak ke
 `experiments/results/`, `experiments/quality/summary.json`, dan

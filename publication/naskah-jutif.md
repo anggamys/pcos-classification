@@ -1,18 +1,4 @@
-<!--
-DRAFT NASKAH JUTIF: untuk dipindahkan ke JUTIF-Template.docx saat finalisasi.
-Status      : Draf 4. Hasil E1–E6 terisi; audit near-duplicate, bootstrap CI,
-              dan reframing ROI ovarium selesai; 28 referensi terverifikasi.
-              Sisa: metadata penulis dan konversi DOCX.
-Bahasa      : isi Indonesia (istilah asing yang belum baku ditulis miring);
-              judul, abstrak, kata kunci Inggris (wajib JUTIF).
-Konvensi penandaan:
-  [FILL: ...] -> metadata yang masih menunggu masukan penulis
-Sumber konten tunggal: references/kajian-literatur-gap-hipotesis.md
--->
-
-# Impact of Wavelet Denoising and Unsupervised Ovarian ROI Generation on PCOS Classification from Ultrasound Images Using Attention-Based DenseNet-121
-
-<!-- 18 kata, <= 20 kata JUTIF. Alternatif di outline jika ingin fokus G4. -->
+# Impact of Wavelet Denoising and Unsupervised Dark-Region Candidate ROI Generation on PCOS Classification from Ultrasound Images Using Attention-Based DenseNet-121
 
 **Nama Penulis 1\*, Nama Penulis 2**
 _[FILL: nama tanpa gelar; tanda \* pada penulis korespondensi]_
@@ -20,9 +6,9 @@ _[FILL: nama tanpa gelar; tanda \* pada penulis korespondensi]_
 _Department of Informatics, Jenderal Soedirman University, Indonesia_
 Email: [FILL: email penulis korespondensi saja]
 
-**Abstract.** Polycystic ovary syndrome (PCOS) classification from ultrasound images remains operator-dependent, and recent deep learning studies apply attention without isolating preprocessing effects or comparing attention mechanisms. This study measures the effect of wavelet denoising (BayesShrink) and unsupervised dark-region ovarian ROI generation on DenseNet-121 with attention, and compares self-attention against CBAM in accuracy and inference cost. Six configurations (E1–E6) were evaluated on the PCOS-XAI Ultrasound Dataset. After byte-identical deduplication, 3,996 unique images (3,184 PCOS, 812 healthy) were split 70/15/15 (2,797/599/600) with a fixed seed; the test set contains 479 PCOS and 121 healthy images. Accuracy, F1-score, specificity, and AUC were measured with bootstrap confidence intervals, complemented by a perceptual-hash near-duplicate audit and Grad-CAM inspection. Denoising raised accuracy from 97.67% (E1) to 98.17% (E2), although the paired interval includes zero. ROI cropping raised accuracy from 94.50% (E3) to 97.00% (E4) and F1 from 96.43% to 98.09%, while masked input performed best (98.67% accuracy, AUC 0.9980). CBAM used 35.6% fewer parameters (7.35 M vs 11.42 M) but was 0.67 percentage points less accurate and 17% slower on CPU, so the efficiency hypothesis was rejected. The audit found that 56.7% of test images have a perceptually close training neighbour against a 0.19% random-pair baseline; on the 157 least-similar images, accuracy remained between 96.2% and 98.1%, but the ROI advantage was no longer statistically separable. The results quantify preprocessing contributions that earlier PCOS studies did not isolate and show that fewer parameters do not imply lower inference cost.
+**Abstract.** Polycystic ovary syndrome (PCOS) classification from ultrasound images is sensitive to acquisition and interpretation. This study evaluates BayesShrink wavelet denoising, unsupervised dark-region candidate ROI generation, and self-attention versus CBAM in DenseNet-121. Six configurations were evaluated on the PCOS-XAI Ultrasound Dataset after byte-identical deduplication (3,996 images: 3,184 PCOS and 812 healthy). A non-stratified, image-level 70/15/15 split yielded 2,797/599/600 images, including 479 PCOS and 121 healthy in the test set. Denoising changed accuracy from 97.67% to 98.17%; the paired 95% confidence interval (CI) for the accuracy difference included zero. Otsu crop changed accuracy from 94.50% to 97.00% and F1 from 96.43% to 98.09%, while masked input yielded 98.67% accuracy and AUC 0.9980. H2 was accepted under its prespecified operational rule, although the AUC difference was 0.0001 and its 95% CI included zero. CBAM had 35.6% fewer parameters but 17% higher model-only CPU latency; H3 was rejected. In the pHash audit, 56.7% of test images had a training neighbour within distance 6; this was close to the 57.5% median (empirical 2.5th–97.5th percentile range 56.3–58.7%) across 200 training-set resamples with the test identities held fixed. In the 157 test images with nearest distance >10, the E4−E3 F1 difference was 0.48 percentage points (paired 95% CI: −1.49 to 2.68). These findings describe an image-level benchmark and do not establish patient-independent generalization.
 
-**Keywords:** attention mechanism; CBAM; deep learning; ovarian ROI generation; polycystic ovary syndrome; ultrasound classification
+**Keywords:** attention mechanism; CBAM; dark-region candidate ROI; deep learning; polycystic ovary syndrome; ultrasound classification
 
 ---
 
@@ -32,15 +18,13 @@ Polycystic Ovary Syndrome (PCOS) adalah gangguan endokrin yang menyerang
 sekitar 8–13% wanita usia reproduksi dan menjadi salah satu penyebab utama
 infertilitas [1]. Diagnosisnya ditegakkan
 berdasarkan kombinasi tanda klinis, laboratorium, dan pencitraan; kriteria
-Rotterdam yang paling banyak dipakai mengandalkan oligo-ovulasi,
-hiperandrogenisme, dan morfologi ovarium polikistik pada
-ultrasonografi [2]. Pada praktik lapangan, USG
-transvaginal menjadi pemeriksaan utama, tetapi kualitas interpretasinya
-bergantung pada operator: citra yang sama dapat dibaca berbeda oleh sonografer
-berbeda, dan struktur ovarium berukuran 2-9 mm mudah terlewat bila disiplin
-teknik tidak konsisten [3]. Ketidakstabilan
-ini menjadi kendala ketika PCOS harus disaring di layanan primer dengan
-peralatan dan tenaga terbatas.
+Rotterdam menggabungkan oligo-ovulasi, hiperandrogenisme, dan morfologi
+ovarium polikistik [2]. Ultrasonografi dapat menjadi salah satu komponen
+evaluasi sesuai indikasi dan kriteria diagnosis yang berlaku. Penilaian
+morfologi ovarium pada citra USG bergantung pada kualitas akuisisi dan
+interpretasi operator; struktur ovarium berukuran kecil dapat sulit dinilai
+secara konsisten [3]. Variasi ini memotivasi kajian sistem analisis citra,
+namun keluaran klasifikasi citra tidak menggantikan diagnosis klinis.
 
 Klasifikasi berbasis _convolutional neural network_ (CNN) dapat mengurangi
 ketergantungan tersebut. Dua karya terkini menunjukkan kelayakannya.
@@ -52,31 +36,24 @@ Sundari dkk. [5] menggabungkan transfer learning dan _Bayesian Optimization_
 pada backbone EfficientNet-B3 dan mencapai akurasi 94.8% dengan visualisasi
 Grad-CAM sebagai lapis interpretabilitasnya.
 
-Meski angka tersebut tinggi, kedua karya menyisakan tiga persoalan yang belum
-diuji. _Pertama_, keduanya memakai satu varian attention tanpa membandingkan
-antar mekanisme: Artikel 1 memasangkan self-attention dengan seluruh
-backbone-nya, sedangkan Artikel 2 memakai satu modul attention yang tidak
-dirinci variannya dan tanpa pembanding (G4). _Kedua_, klaim ringan pada
-Artikel 1 tidak disertai pengukuran latensi, memori, atau uji perangkat,
-sehingga klaim kelayakan low-resource tidak berdiri di atas bukti terukur
-(G5).
-_Ketiga_, Artikel 1 menerapkan denoising wavelet BayesShrink pada seluruh
-citra tanpa melakukan ablation denoising-vs-non-denoising, sehingga
-kontribusi preprocessing tersebut terhadap akurasi tidak bisa dibaca dari
-artikelnya. Keterbatasan lain, yaitu fusi multimodal yang dideskripsikan tetapi
-tidak dievaluasi (G1), tanpa validasi silang antar dataset (G2), dan tanpa
-kuantifikasi ketidakpastian (G3), dicatat namun berada di luar scope
-penelitian ini karena menuntut data berpasangan dan replikasi lintas
-institusi. Penelitian ini mengambil G4 sebagai gap utama dengan sisa unsur
-G5 melalui pengukuran parameter dan latensi, ditambah pertanyaan ablasi
-preprocessing.
+Dua studi tersebut memberi konteks bagi tiga aspek yang diuji di sini, bukan
+menjadi dasar klaim bahwa pendekatan terdahulu tidak memiliki bukti. Pertama,
+kontribusi BayesShrink belum dipisahkan melalui perbandingan berpasangan
+dengan dan tanpa denoising pada konfigurasi yang sama dalam studi Tiwari dkk.
+[4]. Kedua, kedua studi menggunakan mekanisme attention tertentu tanpa
+perbandingan langsung antara self-attention dan CBAM pada backbone serta
+protokol yang sama. Ketiga, laporan Tiwari dkk. [4] tidak menyajikan
+pengukuran latensi yang dapat dibandingkan dengan pengujian di sini. Karena
+cakupan data terbatas, penelitian ini memusatkan evaluasi pada ablasi
+preprocessing, perbandingan dua mekanisme attention, dan pengukuran latensi
+model; hasilnya tidak dimaksudkan sebagai validasi klinis atau eksternal.
 
 Tujuan penelitian dirumuskan dalam tiga pertanyaan yang saling terkait:
 
 1. Seberapa besar pengaruh _wavelet denoising_ (BayesShrink) terhadap kualitas
    citra USG ovarium dan performa klasifikasi?
-2. Apakah input dari ROI ovarium yang dibangkitkan secara unsupervised
-   (ROI ter-crop atau citra ber-mask) meningkatkan kinerja klasifikasi
+2. Apakah ROI kandidat berbasis area gelap yang dibangkitkan secara
+   unsupervised (crop atau input ber-mask) mengubah kinerja klasifikasi
    dibanding citra penuh?
 3. Mekanisme attention mana yang memberi trade-off lebih baik antara
    akurasi dan efisiensi: self-attention atau CBAM?
@@ -101,81 +78,93 @@ dan pertanyaan attention yang diuji di sini.
 | Studi            | Metode                                                                     | Preprocessing                                     | Attention                  | Ablasi                 | Dataset                               | Validasi eksternal | Pengukuran efisiensi     |
 | ---------------- | -------------------------------------------------------------------------- | ------------------------------------------------- | -------------------------- | ---------------------- | ------------------------------------- | ------------------ | ------------------------ |
 | Tiwari dkk. [4]  | 4 backbone (kustom, VGG19, DenseNet-121, EfficientNet-B0) + self-attention | BayesShrink + Gaussian smoothing (tanpa ablation) | Self-attention             | Backbone saja          | PCOS-XAI, 11.784 citra                | Tidak ada          | Tidak ada latensi/memori |
-| Sundari dkk. [5] | Enhanced EfficientNet-B3 + attention, Bayesian Optimization                | Segmentasi sederhana + SMOTE pada fitur klinis    | Satu varian, tidak dirinci | Attention + augmentasi | PCOSGen (~3.200 citra) + fitur klinis | Tidak ada          | Tidak ada                |
+| Sundari dkk. [5] | Enhanced EfficientNet-B3, attention, BN/dropout, Bayesian Optimization     | Resize dan augmentasi citra; SMOTE pada fitur klinis tabular | Modul attention pada tahap konvolusi; jenisnya tidak dirinci | Tidak ada ablasi terkontrol antarkomponen | PCOSGen (~3.200 citra) dan metadata klinis; pemakaian fitur klinis pada model tidak jelas | Internal saja       | Tidak dilaporkan         |
 
-Kedua artikel berhenti pada satu varian attention, tanpa ablation
-preprocessing, dan tanpa pengukuran deployment. Keduanya juga mencatat
-keterbatasan yang serupa: validasi hanya internal pada satu dataset, dan
-laporan hanya memuat metrik _point-estimate_ tanpa interval kepercayaan
-maupun kuantifikasi ketidakpastian. Penelitian ini menangani tiga hal yang
-dapat dikerjakan tuntas dengan sumber daya yang ada: mengablasi efek
-BayesShrink, menguji fokus area ovarium eksplisit lewat pembangkitan ROI
-unsupervised, dan membandingkan dua mekanisme attention dengan pengukuran
-latensi. Tiga persoalan yang tidak terjawab (multimodal, cross-dataset, dan
-ketidakpastian) dinyatakan eksplisit sebagai batasan dan arah lanjutan.
+Untuk Sundari dkk. [5], artikel menyebut dataset PCOSGen memiliki metadata
+klinis dan membahas pendekatan integratif, tetapi bagian kesimpulan menyatakan
+integrasi biomarker sebagai arah penelitian berikutnya. Karena alur fusi
+fitur klinis ke model yang dievaluasi tidak dijelaskan secara konsisten,
+Table 1 tidak menganggap fitur tersebut pasti menjadi masukan model.
 
-## 3. Metode: Pipeline Klasifikasi PCOS Berbasis ROI Ovarium dengan Attention
+Tabel 1 membatasi perbandingan pada dua studi terdekat dan bukan tinjauan
+menyeluruh atas seluruh literatur PCOS. Dalam ruang lingkup tersebut,
+penelitian ini menambahkan perbandingan internal yang mengisolasi BayesShrink,
+menguji ROI kandidat berbasis area gelap, serta membandingkan self-attention
+dan CBAM pada backbone yang sama. Hasilnya tetap terbatas pada dataset dan
+protokol yang dilaporkan; penelitian ini tidak mengklaim bahwa aspek-aspek
+tersebut belum pernah dikaji dalam seluruh literatur.
 
-Secara runtut, citra USG melewati: deduplikasi → preprocessing (resize,
-opsional CLAHE, opsional BayesShrink) → pembangkitan mask kandidat area
-gelap secara unsupervised dan konversi ke salah satu mode input →
-DenseNet-121 + modul attention terpilih → evaluasi metrik, audit kemiripan,
-dan Grad-CAM. Seluruh komponen diuraikan pada Subbab 3.1 sampai 3.5,
-sedangkan desain eksperimen dan hipotesis pada Subbab 3.6.
+## 3. Metode: Klasifikasi PCOS dengan ROI Kandidat Area Gelap dan Attention
+
+Secara operasional, citra dideduplikasi lalu masuk ke konfigurasi preprocessing
+masing-masing; pada E3–E6 CLAHE mendahului BayesShrink. Untuk E4–E5, mask
+kandidat dibentuk dari citra hasil preprocessing pada kanvas kerja 224×224,
+lalu digunakan untuk crop atau masking sebelum transformasi input model.
+DenseNet-121 dengan attention terpilih menghasilkan prediksi yang dievaluasi
+pada test set; audit pHash dan Grad-CAM menjadi analisis tambahan. Tahapan
+data, pemrosesan, model, pelatihan, dan evaluasi diuraikan pada Subbab 3.1–3.6.
 
 ### 3.1. Dataset dan Deduplikasi
 
-Dataset yang dipakai adalah PCOS-XAI Ultrasound Dataset dari Kaggle [9]
-dengan 11.784 citra mentah: 6.784 PCOS dan 5.000 sehat. Dataset ini memuat
-persoalan dunia nyata seperti resolusi campuran, duplikasi byte-level, dan
-ketimpangan kelas, namun tidak menyediakan mask ground-truth ovarium maupun
-struktur ovarium, serta tidak menyediakan metadata pasien yang memungkinkan split level
-pasien.
+Dataset yang digunakan adalah PCOS-XAI Ultrasound Dataset dari Kaggle [9],
+dengan 11.784 citra pada dua folder kelas: 6.784 berlabel PCOS dan 5.000
+berlabel sehat. Folder sumber menggunakan label infected untuk PCOS dan
+noninfected untuk sehat. Dokumentasi yang tersedia untuk penelitian ini
+tidak menjelaskan prosedur penetapan label atau verifikasi diagnosis klinis;
+karena itu, label diperlakukan sebagai label dataset, bukan diagnosis klinis
+yang terkonfirmasi. Identitas pasien atau pemeriksaan juga tidak
+didokumentasikan untuk membentuk split berkelompok. Nama file memuat beberapa
+pola seri, tetapi hubungannya dengan pasien atau rekaman tidak diketahui.
 
-Sebelum split, salinan byte-identik dibuang dengan hashing md5 (strategi
-_keep-first_) karena split acak level citra bisa menempatkan salinan yang
-sama pada train sekaligus test dan menggelembungkan metrik secara artifisial.
-Urgensi deduplikasi terbukti pada replikasi awal tanpa dedup: 81% citra
-test set memiliki salinan identik di train, sehingga metrik yang sangat
-tinggi (mis. akurasi 99.72%) merupakan tanda kebocoran data [dibahas pada
-Subbab 4.5]. Hasil dedup:
-3.996 citra unik (3.184 PCOS dan 812 sehat) tanpa salinan byte-identik
-lintas kelas, seperti disajikan pada Table 2. Split 70/15/15 dengan seed 42
-menghasilkan
-2.797 citra latih, 599 validasi, dan 600 uji (479 PCOS, 121 sehat); total
-7.788 salinan identik dihapus. Deduplikasi md5 hanya menangani salinan
-byte-identik; kemiripan perseptual yang tersisa diukur pada Subbab 4.5.
-Konsekuensinya rasio kelas menjadi 4:1,
-sehingga akurasi saja menyesatkan; spesifisitas, F1, dan AUC harus dilaporkan
-bersamaan, dan ketimpangan ini ditangani secara prespecified di semua
-eksperimen lewat pos-weighted BCE (Subbab 3.5) tanpa resampling data.
+Sebelum pembagian data, berkas citra diurutkan berdasarkan nama dalam tiap
+folder, dengan kelas sehat diproses lebih dahulu. Salinan byte-identik dihapus
+dengan hash MD5 dan aturan mempertahankan salinan pertama. Setelah deduplikasi
+tersisa 3.996 citra: 3.184 PCOS dan 812 sehat. Data dibagi secara acak dan
+tidak stratified pada tingkat citra dengan seed 42; ukuran train dan validasi
+dibulatkan ke bawah dari rasio 70/15/15, sedangkan sisanya masuk test.
+Deduplikasi mencegah salinan byte-identik melintasi split, tetapi tidak
+menghilangkan kemiripan perseptual. Audit pada Subbab 4.5 memeriksa kemiripan
+tersebut tanpa menganggapnya sebagai bukti identitas pasien atau rekaman.
+Distribusi kelas tiap split ditampilkan pada Table 2. Ketimpangan kelas
+ditangani dengan pembobotan loss yang dihitung hanya dari data train
+(Subbab 3.5); metrik evaluasi mencakup F1, spesifisitas, dan AUC selain
+akurasi.
 
-**Table 2. Distribusi dataset sebelum dan sesudah deduplikasi.**
+**Table 2. Distribusi kelas sebelum deduplikasi dan pada setiap split.**
 
 | Kelompok                    | PCOS  | Sehat | Total  |
 | --------------------------- | ----- | ----- | ------ |
 | Mentah (pra-dedup)          | 6.784 | 5.000 | 11.784 |
-| Unik (pasca-dedup, dipakai) | 3.184 | 812   | 3.996  |
+| Unik (pasca-dedup)          | 3.184 | 812   | 3.996  |
+| Train                       | 2.236 | 561   | 2.797  |
+| Validasi                    | 469   | 130   | 599    |
+| Test                        | 479   | 121   | 600    |
 
 ### 3.2. Pipeline Pemrosesan Awal
 
-Citra di-resize ke 224×224 dan dinormalisasi ke rentang [0, 1]. Tahap
-pemrosesan awal dipilih karena variasi kontras dan kualitas akuisisi dapat
-menggeser performa pengklasifikasi citra medis [10]. Sesuai konfigurasi
-eksperimen, tahap berikut bisa menambahkan CLAHE (_contrast limited adaptive
-histogram equalization_) [11] dan/atau wavelet denoising
-BayesShrink [12], [13]. Gambar 1 mengilustrasikan alur end-to-end dari tahap
-pemrosesan awal hingga evaluasi model.
+Semua citra dibaca sebagai RGB. Pada E1 citra tidak menjalani CLAHE atau
+denoising; E2 memakai BayesShrink, sedangkan E3–E6 menjalankan CLAHE
+(_contrast limited adaptive histogram equalization_) [11] lebih dahulu,
+lalu BayesShrink [12], [13]. Urutan ini mengikuti implementasi eksperimen.
+Untuk mode ROI, citra yang telah diproses sementara diubah ke kanvas persegi
+224×224 dengan interpolasi bilinear untuk pembentukan mask; mask kemudian
+dikembalikan ke ukuran citra asal menggunakan nearest-neighbour. Crop atau
+masking diterapkan pada citra berukuran asal, lalu transformasi model
+mengubah hasilnya ke 224×224. Pada pelatihan, citra RGB diubah menjadi tensor
+dan dinormalisasi menggunakan mean serta simpangan baku ImageNet; rincian
+augmentasi disajikan pada Subbab 3.5. Tahap pemrosesan awal dipilih karena
+variasi kontras dan kualitas akuisisi dapat menggeser performa pengklasifikasi
+citra medis [10]. Gambar 1 merangkum alur eksperimen.
 
-![Gambar 1. Diagram alur sistem klasifikasi PCOS berbasis DenseNet-121 dengan prapemrosesan wavelet, pembangkitan ROI ovarium unsupervised, dan mekanisme attention.](figures/fig1_pipeline.png)
+![Gambar 1. Diagram alur sistem klasifikasi PCOS berbasis DenseNet-121 dengan prapemrosesan wavelet, pembangkitan ROI kandidat berbasis area gelap secara unsupervised, dan mekanisme attention.](figures/fig1_pipeline.png)
 
-**Gambar 1. Diagram alur sistem klasifikasi PCOS berbasis DenseNet-121 dengan prapemrosesan wavelet, pembangkitan ROI ovarium unsupervised, dan mekanisme attention.**
+**Gambar 1. Diagram alur sistem klasifikasi PCOS berbasis DenseNet-121 dengan prapemrosesan wavelet, pembangkitan ROI kandidat berbasis area gelap secara unsupervised, dan mekanisme attention.**
 
 Denoising wavelet menerapkan soft thresholding pada koefisien detail setiap
 subband. Varian noise diestimasi dari subband HH level terhalus (HH1) melalui
 _median absolute deviation_ pada Persamaan (1):
 
-σ̂ = median(|w ∈ HH|) / 0.6745 (1)
+σ̂ = median(|w| : w ∈ HH1) / 0.6745 (1)
 
 Ambang adaptif tiap subband j dihitung dari varian noise dan estimasi varian
 sinyal subband tersebut. Estimasi standar deviasi sinyal dinyatakan pada
@@ -199,96 +188,102 @@ _peak signal-to-noise ratio_ (PSNR) dan _structural similarity_
 dataset tidak memiliki citra bersih ground-truth, keduanya mengukur seberapa
 besar citra berubah akibat denoising, bukan seberapa baik kualitas citra
 tersebut, sehingga dilaporkan sebagai bukti deskriptif sisi PCD dan bukan
-penentu verdict hipotesis (kriteria verdict pada Subbab 3.6).
+penentu keputusan hipotesis (kriteria keputusan pada Subbab 3.6).
 
-### 3.3. Pembangkitan ROI Ovarium Unsupervised dan Mode Input
+### 3.3. Pembangkitan ROI Kandidat Area Gelap dan Mode Input
 
-Berbeda dari studi pendahulu yang mengandalkan attention sebagai mekanisme
-fokus, penelitian ini menguji fokus eksplisit lewat mask kandidat area gelap
-sebagai tahap prapemrosesan. Mask dibangun dengan
-pendekatan unsupervised: threshold Otsu [15] atau adaptif pada citra
-grayscale, diikuti operasi morfologi (opening, closing, filling holes),
-pembuangan komponen yang menyentuh batas citra, dan penyaringan region
-dengan luas minimum 80 piksel. Jika Otsu menangkap background sebagai objek,
-yang ditandai coverage mask melebihi 50%, sistem berfallback ke threshold
-persentil gelap ke-15. Mask dihitung pada kanvas kerja 224×224 agar ambang
-piksel konsisten antar resolusi, lalu di-upscale ke ukuran asli.
+Untuk menguji apakah pembatasan piksel gelap mengubah klasifikasi, E4 dan E5
+menggunakan mask kandidat area gelap yang dibentuk dengan Otsu [15]. Metode
+adaptive threshold tersedia dalam implementasi, tetapi tidak digunakan pada
+matriks utama. Pada citra hasil CLAHE lalu BayesShrink, citra grayscale
+sementara diubah ke 224×224; Otsu memakai 256 bin dan piksel di bawah ambang
+menjadi kandidat mask. Pembersihan mask menerapkan binary opening dengan
+elemen struktur cakram berjari-jari 2 piksel, lalu binary closing berjari-jari
+3 piksel. Komponen terhubung menggunakan konektivitas default empat arah;
+komponen yang menyentuh batas citra dibuang, kemudian region dengan luas di
+bawah 80 piksel dihapus. Jika cakupan mask setelah tahap tersebut melebihi
+50%, ambang diganti ke persentil intensitas ke-15 dan pembersihan diterapkan
+kembali. Tidak ada operasi pengisian lubang eksplisit. Mask hasil kerja
+diperbesar ke ukuran citra asal menggunakan nearest-neighbour.
 
-Perlu ditegaskan bahwa prosedur ini adalah detektor area gelap, bukan
-detektor area gelap. Folikel USG tampak hipoekoik, tetapi background
-dan bayangan akustik juga gelap, sehingga mask dapat mencakup area di luar
-ovarium. Karena dataset tidak menyediakan mask ground-truth, tidak ada
-klaim bahwa mask berkorespondensi satu-satu dengan ROI ovarium; Subbab 4.1 dan
-4.2 menunjukkan bahwa mask lebih tepat dibaca sebagai pembatas area
-gelap/ovarium yang menekan background.
+Prosedur ini adalah detektor kandidat area gelap berdasarkan intensitas,
+bukan detektor ovarium atau segmentasi anatomi yang tervalidasi. Folikel,
+background, dan bayangan akustik dapat sama-sama tampak gelap; tanpa anotasi
+mask ovarium, kesesuaian anatomis tidak dapat dinilai. Karena itu istilah
+ROI pada naskah merujuk pada wilayah kandidat yang dihasilkan oleh mask, bukan
+pada lokasi ovarium yang telah dikonfirmasi.
 
-Tiga mode input membedakan seberapa kuat fokus eksplisit itu diberikan:
-**full** (citra penuh tanpa modifikasi spatial), **roi** (_crop_ ke bounding
-box gabungan seluruh region mask ditambah padding 8 piksel lalu di-resize
-kembali), dan **masked** (citra penuh, area di luar mask digelapkan).
-Opsi-opsi tersebut dirangkum pada Table 3; ketiganya dilatih dengan split
-dan seed yang sama agar perbandingan setara.
+Tiga mode input membedakan cara mask digunakan: **full** (citra penuh),
+**roi** (crop ke kotak pembatas gabungan seluruh komponen mask yang tersisa,
+dengan padding 8 piksel), dan **masked** (piksel di luar mask digelapkan).
+Jika mask kosong setelah pembersihan, fungsi crop dan masking mengembalikan
+citra tanpa perubahan. Opsi ini dirangkum pada Table 3; tiap eksperimen
+menggunakan split dan seed yang sama.
 
 **Table 3. Mode input hasil pembangkitan ROI.**
 
 | Mode   | Sumber piksel                                               | Efek pada model                                     |
 | ------ | ----------------------------------------------------------- | --------------------------------------------------- |
-| full   | Citra penuh                                                 | Model mempelajari citra plus background aslinya     |
-| roi    | Bounding box gabungan mask + padding 8 px, di-resize ke 224 | Zoom ke area gelap kandidat ovarium                 |
-| masked | Citra penuh dengan area di luar mask digelapkan             | Proporsi asli dipertahankan, background dieliminasi |
+| full   | Citra penuh                                                 | Model mempelajari citra dan background               |
+| roi    | Kotak pembatas mask gabungan + padding 8 px, lalu resize    | Memusatkan input pada kandidat area gelap            |
+| masked | Citra penuh dengan area di luar mask digelapkan             | Posisi citra dipertahankan; piksel luar mask ditekan |
 
-Pada mode masked, intensitas piksel di luar area mask segmentasi dinolkan
-(diberikan nilai nol atau latar belakang hitam) tanpa mengubah ukuran spasial
-maupun proporsi anatomi citra asli.
+Pada mode masked, intensitas piksel di luar mask kandidat dinolkan
+(diberikan nilai nol atau latar belakang hitam), sementara ukuran spasial
+citra dipertahankan.
 
 ### 3.4. Arsitektur Attention dan Backbone
 
-Backbone utama adalah DenseNet-121 [16] pralatih ImageNet. Transfer learning
-dengan backbone pralatih lazim dipakai pada klasifikasi citra medis [17], dan
-DenseNet-121 dipilih di antara arsitektur CNN dalam seperti keluarga residual
-[18] karena konektivitas dense-nya menjaga aliran gradien pada data terbatas.
-Di atas backbone dipasang head fully-connected dengan dropout 0.3.
+Backbone yang digunakan adalah DenseNet-121 [16] dengan bobot pralatih
+ImageNet [17], diikuti classifier biner dengan dropout 0.3. Dense connectivity
+menghubungkan fitur antar-lapisan, berbeda dari koneksi residual pada keluarga
+ResNet [18]; arsitektur residual tidak diuji sebagai pembanding dalam studi
+ini. Pada input 224×224, peta fitur akhir berukuran (B, 1024, 7, 7). Empat keluarga mekanisme
+attention dibahas sebagai kandidat, tetapi hanya self-attention dan CBAM
+yang dimasukkan ke matriks eksperimen.
 
-Empat varian modul attention dibandingkan, semuanya ditempatkan pada peta
-fitur sebelum pooling global. Model dengan self-attention (11.4 juta
-parameter total) [4] memakai proyeksi Q, K, V multi-head pada token spasial.
-Token fitur spasial berdimensi (B, H·W, C), sehingga untuk input 224 piksel
-dengan H = W = 7 terdapat N = 49 token. Perhitungan attention mengikuti
+Pada self-attention, peta fitur diubah menjadi 49 token dengan dimensi 1024.
+Proyeksi gabungan Q, K, dan V menghasilkan tiga vektor berdimensi 1024; fitur
+dibagi menjadi delapan head (128 dimensi per head), sehingga d_k = 128.
+Hasil attention diproyeksikan kembali ke dimensi 1024 dan dilewatkan melalui
+koneksi residual serta LayerNorm. Perhitungan scaled dot-product mengikuti
 Persamaan (4):
 
 Attention(Q, K, V) = softmax(QKᵀ / √d_k) · V (4)
 
-Modul ini dipasang pada token spasial 7×7 sebelum pooling. Model dengan CBAM
-(7.3 juta parameter total) [19] menerapkan channel attention lalu spatial
-attention secara berturut-turut pada peta fitur (B, C, H, W). SE-Net
-(7.3 juta parameter total) [20] hanya memakai attention kanal dan tidak
-dimasukkan ke matriks eksperimen utama. Transformer-attention (32.4 juta
-parameter total) [21] berbasis patch token dan berada di luar scope utama
-karena bobotnya jauh lebih besar serta tidak lolos klaim ringan yang diuji
-H3.
+CBAM [19] diterapkan pada peta fitur akhir yang sama dengan rasio reduksi
+kanal 16 dan kernel spatial 7×7; modul menjalankan channel attention lalu
+spatial attention. SE-Net [20] dan transformer-attention [21] dibahas sebagai
+mekanisme lain, tetapi tidak dievaluasi dalam matriks E1–E6. Jumlah parameter
+model adalah total parameter backbone, attention, dan classifier; seluruh
+parameter model tercatat trainable pada ringkasan run. Self-attention
+memiliki 11.416.961 parameter dan CBAM 7.347.683 parameter.
 
-Untuk perbandingan antar mekanisme attention hanya dua kandidat yang
-diangkat: self-attention (replikasi Artikel 1) dan CBAM (kandidat ringan yang
-memberi spatial attention relevan dengan area ovarium). Kedua mekanisme attention
-ini diintegrasikan ke dalam arsitektur DenseNet-121 untuk mengevaluasi
-trade-off antara akurasi klasifikasi, jumlah parameter, dan latensi inferensi.
-Sebagai pembanding efisiensi di tingkat backbone, MobileNetV2 menunjukkan
-bahwa inverted residual dan linear bottleneck dapat menekan biaya komputasi
-tanpa mengorbankan akurasi secara berarti [22].
+Perbandingan eksperimen hanya menguji self-attention dan CBAM pada
+DenseNet-121 dengan preprocessing dan mode ROI yang sama (E4 vs E6).
+MobileNetV2 [22] disebut sebagai contoh prinsip desain arsitektur ringan pada
+evaluasi aslinya, bukan sebagai pembanding yang diuji pada dataset ini.
 
 ### 3.5. Protokol Pelatihan dan Penanganan Ketimpangan Kelas
 
 Pelatihan memakai Adam (learning rate 1e-4, weight decay 1e-4), batch size
-64, dan _automatic mixed precision_ untuk mempercepat pelatihan di Colab T4
-(±10 GB VRAM, estimasi 50–60 menit per run 30 epoch). Early stopping
-patience 10; scheduler ReduceLROnPlateau. Augmentasi pada split train:
-rotasi acak hingga 15°, flip horizontal, dan RandomResizedCrop [23],
-[24].
-Split 70/15/15 dengan seed 42 untuk split, shuffle, augmentasi, dan
-inisialisasi model, sehingga semua eksperimen sebanding dan reprodusibel.
+64, maksimum 30 epoch, dan _automatic mixed precision_ pada GPU Tesla T4.
+Checkpoint dengan loss validasi terendah dipertahankan; penghentian dini
+menggunakan monitor loss validasi dan patience 10. Penjadwal laju belajar
+menurunkan laju saat loss validasi tidak membaik, dengan patience 5 dan faktor
+0.5. Augmentasi train terdiri atas rotasi acak hingga 15°, flip horizontal
+dengan peluang 0.5, dan crop-ubah-ukuran acak
+dengan skala area 0.8–1.0 serta rasio aspek 0.75–1.33 [23], [24]. Proses
+pemuatan data menggunakan dua pekerja.
 
-Ketimpangan kelas 4:1 ditangani dengan pos_weight pada
-BCEWithLogitsLoss. Variabel w di Persamaan (5) di-set ke rasio
+Seed 42 digunakan pada pengacakan split, urutan batch, transformasi acak,
+dan inisialisasi model untuk menyamakan kondisi antar eksperimen. Seed ini
+meningkatkan konsistensi, tetapi tidak menjamin determinisme penuh pada
+operasi GPU. Lingkungan run yang dicatat adalah Python 3.13.16, PyTorch
+2.14.1+cu130, torchvision 0.29.1+cu130, CUDA 13.0, dan Tesla T4.
+
+Ketimpangan kelas sekitar 4:1 ditangani dengan loss binary cross-entropy
+berbasis logit dan bobot positif w. Pada Persamaan (5), w sama dengan rasio
 n_negatif/n_positif yang dihitung hanya dari split train:
 
 ℓ = (1/N) Σ [ −w · yᵢ · log pᵢ − (1−yᵢ) · log(1−pᵢ) ] (5)
@@ -296,8 +291,8 @@ n_negatif/n_positif yang dihitung hanya dari split train:
 dengan yᵢ biner label kelas positif (PCOS) dan pᵢ peluang prediksi. Pendekatan
 ini menyeimbangkan gradien kedua kelas tanpa mengubah distribusi data,
 berbeda dari resampling, SMOTE, atau augmentasi berlebih yang dapat
-memperbesar risiko overfitting pada kelas minoritas [25]. Nilai pembobot w
-yang diperoleh dari rasio data latih adalah 0.2509 dan diterapkan secara
+memperbesar risiko overfitting pada kelas minoritas [25]. Pada split train terdapat 561 citra sehat (negatif) dan 2.236 citra PCOS
+(positif), sehingga w = 561/2.236 = 0.2509. Nilai ini diterapkan secara
 seragam pada seluruh eksperimen.
 
 ### 3.6. Hipotesis, Matriks Eksperimen, dan Metrik Evaluasi
@@ -307,12 +302,12 @@ yang ditetapkan sebelum evaluasi. Verdict utama tetap deskriptif mengikuti
 aturan tersebut. Karena desain hanya memakai satu split dan satu run, uji
 signifikansi formal untuk generalisasi lintas pelatihan tidak dapat
 dilakukan; sebagai analisis sekunder, ketidakpastian sampling test diukur
-dengan bootstrap dan McNemar, dan hasilnya tidak mengubah verdict
+dengan bootstrap dan McNemar, dan hasilnya tidak mengubah keputusan
 prespecified. Table 4 memetakan enam konfigurasi eksperimen ke hipotesis.
 
 **Table 4. Matriks eksperimen E1–E6 dan pemetaan hipotesis.**
 
-| ID  | Preprocessing       | Segmentasi/ROI | Attention      | Menguji         |
+| ID  | Preprocessing       | Mode ROI | Attention      | Menguji         |
 | --- | ------------------- | -------------- | -------------- | --------------- |
 | E1  | baseline            | full           | self-attention | baseline H1     |
 | E2  | BayesShrink         | full           | self-attention | H1              |
@@ -321,89 +316,90 @@ prespecified. Table 4 memetakan enam konfigurasi eksperimen ke hipotesis.
 | E5  | BayesShrink + CLAHE | otsu / masked  | self-attention | H2 (deskriptif) |
 | E6  | BayesShrink + CLAHE | otsu / roi     | cbam           | H3              |
 
-Kriteria keberhasilan setiap hipotesis ditetapkan sebelum eksperimen
-dievaluasi agar penilaian tidak bergantung pada hasil yang teramati. H1
-(denoising) diterima bila akurasi atau AUC E2 lebih tinggi secara ketat dari
-E1 pada minimal satu metrik tanpa regresi lebih dari 0.005 pada metrik
-satunya; hasil identik tidak dihitung diterima. H2 (pembangkitan ROI) memakai
-E4 (ROI crop Otsu) sebagai varian utama dengan AUC sebagai metrik utama, dan
-diterima bila AUC E4 > E3 serta F1 E4 tidak lebih buruk melebihi 0.005. E5
-(masked) dilaporkan sebagai pembanding sekunder dan tidak menentukan verdict,
-sehingga tidak ada pemilihan varian terbaik di atas test set. H3 (efisiensi
-attention) diterima bila akurasi dan AUC E6 tidak turun lebih dari 0.005 dari
-E4, jumlah parameter lebih sedikit, dan latensi tidak lebih besar. Toleransi
-0.005 berada dekat rentang noise run-to-run pada satu seed; konsekuensinya
-dimuat sebagai batasan pada Subbab 4.7. Karena AUC pada dataset ini mendekati
-plafon, akurasi dan F1 tetap dilaporkan sebagai metrik pendamping dan dipakai
-untuk menilai kekuatan bukti, tanpa mengubah kriteria verdict.
+Kriteria operasional H1–H3 didokumentasikan sebelum run utama yang hasilnya
+dilaporkan. H1 (denoising) diterima bila akurasi atau AUC E2 lebih tinggi
+dari E1 pada setidaknya satu metrik tanpa regresi lebih dari 0.005 pada
+metrik lainnya. H2 memakai E4 (crop mask Otsu) sebagai perbandingan utama dan
+diterima bila AUC E4 > E3 serta F1 E4 tidak lebih buruk dari E3 melebihi
+0.005. E5 (masked) adalah pembanding sekunder dan tidak menentukan keputusan
+H2. Perbandingan E5–E4 yang disertai uji statistik dilaporkan sebagai
+analisis eksploratif tanpa koreksi pengujian berganda. H3 diterima bila
+akurasi dan AUC E6 tidak turun lebih dari 0.005 dari E4, jumlah parameter
+lebih sedikit, dan latensi tidak lebih besar. Penerimaan H2 menurut aturan
+operasional tidak berarti selisih AUC terbukti secara statistik; hal ini
+dibahas bersama interval kepercayaan pada Subbab 4.2. Toleransi 0.005 dan
+penggunaan satu seed membatasi kekuatan kesimpulan.
 
-Metrik evaluasi sisi klasifikasi meliputi accuracy, precision, recall,
-F1-score, specificity, dan AUC, dilengkapi confusion matrix dan kurva ROC.
-Karena H3 mencakup dimensi efisiensi komputasi, jumlah parameter model dan
-latensi inferensi pada prosesor CPU (dalam milidetik per sampel) turut
-diukur. Latensi diukur terpisah dari preprocessing: setiap model dibangun
-tanpa bobot pralatih, diuji pada input acak berukuran batch 1 × 3 × 224 × 224,
-dipanaskan dengan 3 forward, lalu diukur dalam 5 putaran yang masing-masing
-memuat 20 forward secara bergantian antar model. Angka yang dilaporkan adalah
-median dari 5 putaran; pengukuran bergantian mengurangi bias kondisi CPU.
-Identitas CPU dan jumlah thread tidak tersimpan pada artefak yang
-dipublikasikan, sehingga angka latensi hanya sah dibandingkan antar model
-pada sesi pengukuran yang sama, bukan sebagai benchmark perangkat.
+Metrik klasifikasi meliputi akurasi, precision, recall, F1, spesifisitas,
+dan AUC; ambang kelas untuk metrik yang memerlukan prediksi biner ditetapkan
+pada 0.5 dan tidak dipilih dari test set. Jumlah parameter dihitung pada
+seluruh model, termasuk backbone, modul attention, dan classifier. Latensi
+yang dilaporkan adalah latensi inferensi model saja, tidak termasuk
+preprocessing. Untuk benchmark latensi, model dibangun tanpa bobot pralatih,
+diatur ke mode evaluasi, lalu dijalankan pada input acak batch 1 berukuran
+3×224×224 dalam mode tanpa gradien. Model dipanaskan tiga kali, lalu diukur
+dalam lima putaran masing-masing
+20 forward secara bergantian. Nilai yang dilaporkan adalah median putaran.
+Identitas CPU dan jumlah thread pengukuran tidak tercatat; karena itu angka
+ini hanya perbandingan relatif dalam sesi tersebut, bukan tolok ukur
+perangkat atau keseluruhan pipeline.
 
-Evaluasi sisi pengolahan citra (PSNR, SSIM, serta statistik ROI yang
-mencakup jumlah region, cakupan area, luas rata-rata, dan luas maksimum) dan
-visualisasi overlay mask dijalankan secara deterministik pada tahap
-prapemrosesan, sehingga bebas dari variabilitas pelatihan model. Keputusan
-akhir H1–H3 ditarik dari aturan kuantitatif yang telah ditentukan.
+Metrik perubahan citra (PSNR dan SSIM terhadap input awal), statistik mask
+(jumlah region, cakupan, luas rata-rata dan maksimum), serta overlay dihitung
+secara deterministik. Untuk Table 5, masing-masing 100 citra per kelas
+disampel secara acak dari citra unik setelah deduplikasi, bukan khusus dari
+test set; sampling memakai seed 42.
 
-Interval kepercayaan 95% dihitung dengan bootstrap persentil dari 5.000
-resample pada level citra uji. Untuk selisih pasangan, resample yang sama
-diterapkan pada kedua model agar korelasinya terjaga. Uji McNemar eksak
-dipakai pada pasangan prediksi yang discordant. Prosedur ini hanya menangkap
-variabilitas sampling test set, bukan variabilitas inisialisasi atau
-pelatihan, sehingga CI tidak boleh dibaca sebagai bukti replikasi. Audit
-near-duplicate memakai perceptual hash 64-bit (grayscale 32×32, DCT dua
-dimensi, 8×8 koefisien frekuensi rendah, median sebagai ambang) dan jarak
-Hamming minimum setiap citra uji ke seluruh citra latih, lalu dibandingkan
-dengan baseline pasangan acak; prosedur dan hasilnya diuraikan pada
-Subbab 4.5.
+Interval kepercayaan 95% dihitung dengan bootstrap persentil pada tingkat
+citra uji sebanyak 5.000 resample, dengan seed 42 untuk test penuh. Resampling
+tidak distratifikasi menurut kelas; indeks yang sama digunakan untuk kedua
+model dalam setiap perbandingan. Untuk subset pHash > 10 digunakan 5.000
+resample berpasangan dengan seed 43. Uji McNemar eksak membandingkan jumlah
+sampel yang hanya benar pada model pertama dengan yang hanya benar pada model
+kedua. Nilai p tidak dikoreksi untuk pengujian berganda. Bootstrap dan
+McNemar mengukur ketidakpastian sampling test, bukan variasi antar-inisialisasi
+atau antar-pelatihan. Audit pHash memakai DCT 64-bit pada citra grayscale
+32×32 dan menghitung jarak Hamming minimum ke seluruh citra latih. Hasilnya
+dibandingkan dengan 200 resampling train set tanpa pengembalian dari pool
+train+validasi, dengan identitas test set aktual tetap. Pembanding ini
+mengendalikan jumlah kandidat dan test query, tetapi bukan null citra
+independen atau split pasien.
 
-Empat batasan desain yang disebut sejak awal: (a) tidak ada mask
-ground-truth, sehingga mask berperan sebagai pembatas area gelap/penyedia ROI
-dan bukan pengukuran Dice klinis; (b) satu seed dan satu run per eksperimen,
-sehingga perbandingan bersifat deskriptif; (c) split level citra, bukan
-pasien/video, sehingga frame berurutan dari perekaman yang sama bisa nyaris
-identik meski lolos md5; (d) kuota komputasi Colab membatasi replikasi
-multi-seed.
+Batas desain meliputi: (a) tidak tersedia mask ground-truth, sehingga mask
+kandidat tidak dapat dievaluasi dengan metrik segmentasi anatomis; (b) satu
+seed dan satu run per eksperimen; (c) split dilakukan pada tingkat citra,
+bukan pasien atau rekaman, sehingga korelasi antar-citra dari sumber yang
+sama tidak dapat dikesampingkan; dan (d) sumber daya komputasi membatasi
+replikasi multi-seed.
 
 ## 4. Hasil dan Pembahasan
 
-Seluruh metrik performa yang dilaporkan pada bab ini diperoleh dari pengujian
-pada 600 citra uji yang tidak dipakai saat pelatihan. Setiap konfigurasi
-eksperimen dilatih menggunakan seed pengacakan tetap (seed 42) pada
-akselerator GPU Tesla T4. Subset ini bukan test set independen secara ketat:
-audit pada Subbab 4.5 menunjukkan bahwa sebagian besar citra uji memiliki
-tetangga perseptual di split latih. Test set berisi 479 PCOS dan 121 citra
-sehat, sehingga satu kesalahan klasifikasi setara dengan 0.17 poin
-persentase akurasi.
+Metrik klasifikasi pada bab ini dihitung pada 600 citra uji yang tidak
+digunakan untuk pelatihan atau pemilihan checkpoint. Setiap konfigurasi
+dilatih dengan seed 42 pada GPU Tesla T4. Test set memuat 479 label PCOS dan
+121 label sehat; satu kesalahan klasifikasi setara dengan 0.17 poin
+persentase akurasi. Audit Subbab 4.5 menemukan kemiripan lintas-split; pada
+resampling train set yang mempertahankan identitas test set, frekuensinya
+serupa dengan pembanding berukuran sama. Hasil itu tidak membuktikan
+independensi pasien atau rekaman.
 
 ### 4.1. Denoising terhadap Kualitas Citra dan Klasifikasi (E1 vs E2)
 
-Table 5 merangkum metrik kualitas pada 100 citra per kelas. BayesShrink
-mengubah citra secara minimal: PSNR 50.35 ± 1.95 dB pada kelas PCOS dan
+Table 5 merangkum metrik perubahan citra dan statistik mask dari 100 citra
+per kelas yang disampel dari pool unik setelah deduplikasi. BayesShrink
+mengubah citra relatif kecil: PSNR 50.35 ± 1.95 dB pada kelas PCOS dan
 52.07 ± 1.08 dB pada kelas sehat, dengan SSIM 0.996 di kedua kelas.
-Sebaliknya, CLAHE mengubah histogram secara agresif: PSNR turun ke
-17.05 ± 1.18 dB (PCOS) dan 17.59 ± 1.50 dB (sehat), meski SSIM masih berada
-pada rentang 0.74–0.77. Segmentasi Otsu menghasilkan rata-rata 10.2 region
-per citra, dengan coverage 28.49% pada kelas PCOS dan 38.53% pada kelas
-sehat; Gambar 2 memperlihatkan overlay mask pada satu citra per kelas.
-Pola coverage ini penting untuk interpretasi. Kelas sehat justru memiliki
-coverage lebih besar dan luas region maksimum hampir dua kali lipat
-(14.425 vs 7.614 piksel). Jika mask menangkap region gelap/ovarium, arahnya seharusnya
-berlawanan karena ovarium PCOS umumnya memuat struktur gelap lebih banyak [3].
-Gambar 2 juga memperlihatkan mask yang mencakup background gelap dan tepi
-citra, terutama pada sampel sehat. Mask karena itu dibaca sebagai pembatas
-area gelap/ovarium, bukan delineasi folikel.
+Sebaliknya, CLAHE menghasilkan perubahan piksel lebih besar: PSNR 17.05 ±
+1.18 dB (PCOS) dan 17.59 ± 1.50 dB (sehat), sementara SSIM berada pada
+rentang 0.74–0.77. Nilai ini mengukur perubahan terhadap input awal, bukan
+kedekatan terhadap citra bersih rujukan. Pada sampel tersebut, mask Otsu
+menghasilkan rata-rata 10.2 region per citra; coverage rata-rata 28.49% pada
+PCOS dan 38.53% pada kelas sehat. Luas region maksimum juga lebih tinggi
+pada sampel sehat (14.425 vs 7.614 piksel). Perbedaan statistik ini tidak
+memvalidasi ataupun menolak interpretasi anatomis mask; mask dapat menangkap
+background gelap dan bayangan, seperti terlihat pada contoh Gambar 2. Dengan
+tidak adanya anotasi ovarium, hasilnya hanya mendukung deskripsi mask sebagai
+kandidat area gelap.
 
 Pada sisi klasifikasi, denoising meningkatkan performa secara konsisten
 namun kecil: akurasi E2 98.17% berbanding E1 97.67% (+0.50 poin persentase),
@@ -411,25 +407,23 @@ AUC 0.9976 berbanding 0.9968 (+0.0008), dan F1 98.84% berbanding 98.52%;
 spesifisitas tetap 100% pada keduanya. Kriteria H1 mensyaratkan E2 lebih
 tinggi ketat pada akurasi atau AUC tanpa regresi melebihi 0.005 pada metrik
 lainnya; kedua syarat tersebut terpenuhi, sehingga **H1 diterima**. Bukti
-ini lemah secara statistik: selisih akurasi +0.51 poin persentase memiliki
-95% CI [−0.50, +1.67] dan uji McNemar pada prediksi discordant memberi
-p = 0.55. Verdict dipertahankan karena aturan prespecified, bukan karena
+ini lemah secara statistik: selisih akurasi +0.50 poin persentase memiliki
+95% CI [−0.50, +1.67]. Pada uji McNemar, E2 saja benar pada 7 citra dan E1
+saja benar pada 4 citra (p = 0.55). Verdict dipertahankan karena aturan prespecified, bukan karena
 selisihnya terpisah dari noise.
 
-Perubahan citra yang kecil sejalan dengan manfaat yang kecil. BayesShrink
-hanya mengubah citra pada tingkat PSNR ±51 dB, yang berarti perubahan
-strukturalnya sedikit, dan keuntungan akurasinya pun kecil. Ini konsisten
-dengan citra yang secara visual sudah cukup bersih. CLAHE memperlihatkan pola
-berlawanan: meskipun lazim disebut peningkatan kontras, PSNR rendah
-menandakan perubahan piksel yang besar, dan E3 (E2 + CLAHE) turun ke akurasi
-94.50% (-3.67 poin dibanding E2) walaupun AUC tetap 0.9970. Perbaikan kontras
-yang agresif memperkuat speckle dan menggeser distribusi skor di sekitar
-ambang keputusan, sehingga akurasi turun sementara kualitas pemeringkatan
-(AUC) relatif terjaga. Temuan ini juga menunjukkan bahwa PSNR/SSIM tidak
-dapat dijadikan penentu verdict: keduanya hanya mengukur besar perubahan,
-bukan manfaat diskriminatif.
+BayesShrink menghasilkan PSNR sekitar 51 dB terhadap input awal, yang
+menunjukkan perubahan piksel relatif kecil, tetapi tidak membuktikan bahwa
+citra awal bersih atau bahwa hasil denoising lebih dekat ke citra ideal.
+Sebaliknya, CLAHE menghasilkan perubahan lebih besar menurut PSNR dan SSIM.
+Pada E3 (BayesShrink + CLAHE), akurasi turun menjadi 94.50% (−3.67 poin
+dibanding E2), sementara AUC tetap 0.9970. Perubahan kontras dapat menggeser
+skor prediksi di sekitar ambang 0.5; hasil ini menunjukkan akurasi yang lebih
+rendah pada ambang tersebut dengan kemampuan diskriminasi AUC yang relatif
+tetap. Karena tidak tersedia citra bersih rujukan, PSNR dan SSIM di sini hanya
+meringkas perubahan terhadap input, bukan kualitas denoising.
 
-**Table 5. Metrik kualitas sisi pemrosesan citra dan statistik ROI per kelas
+**Table 5. Metrik perubahan citra terhadap input awal dan statistik mask per kelas
 (n = 100 per kelas).**
 
 | Metrik                     | PCOS (mean ± std) | Sehat (mean ± std) |
@@ -447,43 +441,42 @@ bukan manfaat diskriminatif.
 
 **Gambar 2. Contoh keluaran prapemrosesan pada satu citra per kelas (kiri ke kanan: citra asli, denoised BayesShrink, CLAHE, dan overlay mask Otsu): (a) kelas PCOS dan (b) kelas kontrol sehat.**
 
-### 4.2. Pembangkitan ROI Ovarium terhadap Klasifikasi (E3 vs E4 vs E5)
+### 4.2. Pengaruh ROI Kandidat Area Gelap terhadap Klasifikasi (E3 vs E4 vs E5)
 
-Verdict H2 diuji melalui E4 (ROI crop Otsu) sebagai varian prespecified
-dibanding E3. AUC E4 0.9971 hanya 0.0001 lebih tinggi dari E3 0.9970, tetapi
-F1 naik dari 96.43% ke 98.09% (+1.66 poin) dan akurasi dari 94.50% ke
-97.00%; karena AUC tetap lebih tinggi dan F1 tidak mengalami regresi
-melebihi 0.005, **H2 diterima** secara formal. AUC sendiri tidak informatif:
-selisihnya memiliki 95% CI [−0.0008, +0.0013]. Bukti H2 berasal dari
-akurasi (+2.51 poin persentase, CI [0.67, 4.33]) dan F1 (+1.66 poin,
-CI [0.44, 2.89]), dengan McNemar p = 0.011 pada prediksi discordant.
-E5 (masked), yang dilaporkan sebagai pembanding deskriptif dan tidak
-menentukan verdict, mencapai performa tertinggi: akurasi 98.67%,
-F1 99.16%, dan AUC 0.9980, dengan spesifisitas 97.52% (3 dari 121 citra
-sehat salah diklasifikasi). Dibanding E4, E5 menambah akurasi +1.69 poin
-persentase (CI [0.33, 3.17]) dan F1 +1.09 poin (CI [0.22, 2.09]);
-McNemar p = 0.0414.
+Perbandingan utama H2 adalah E4 (crop mask Otsu) terhadap E3. AUC E4
+0.9971 hanya 0.0001 lebih tinggi dari E3 0.9970; 95% CI selisihnya
+[−0.0008, +0.0013], sehingga bukti peningkatan AUC tidak kuat. Akurasi
+berubah dari 94.50% menjadi 97.00% (+2.50 poin persentase; 95% CI
+[+0.67, +4.33]), sedangkan F1 berubah dari 96.43% menjadi 98.09%
+(+1.65 poin; 95% CI [+0.44, +2.89]). McNemar membandingkan kesalahan
+berpasangan: E4 saja benar pada 23 citra dan E3 saja benar pada 8 citra
+(p = 0.011). **H2 diterima menurut kriteria operasional yang ditetapkan
+sebelum run utama**, tetapi hasil ini tidak membuktikan bahwa selisih AUC
+berbeda dari nol.
 
-Pola ini lebih tepat dibaca sebagai efek pemusatan area ovarium dan
-penekanan background daripada sebagai bukti deteksi ROI ovarium. E3 adalah
-kondisi terburuk (94.50%) karena CLAHE memperkuat speckle tanpa
-menghilangkan background; ROI crop memulihkan performa ke 97.00% dengan
-memusatkan resolusi 224×224 pada area gelap kandidat ovarium, sedangkan
-masked input memberi keuntungan terbesar (98.67%) karena mempertahankan
-proporsi anatomi sekaligus menekan background. Konsekuensi masked adalah
-munculnya tiga false positive, yang menjelaskan spesifisitas 97.52%.
-Trade-off ini konsisten dengan komposisi test set yang hanya memuat 121 citra
-sehat (20.2%). Table 6 merangkum keenam konfigurasi secara berdampingan.
-Artikel 1 mengandalkan attention implisit untuk fokus pada area ovarium,
-sedangkan Artikel 2 memakai Grad-CAM sebagai lapis interpretabilitas [4], [5];
-hasil di sini menunjukkan bahwa pembatasan area secara eksplisit
-memberi manfaat terukur pada test set ini, tetapi audit pada Subbab 4.5
-memperlihatkan bahwa besarnya manfaat menyusut pada citra uji yang tidak
-memiliki tetangga dekat di split latih.
+E5 (masked) adalah pembanding sekunder dan tidak menentukan keputusan H2.
+Pada test set penuh, E5 memperoleh akurasi 98.67%, F1 99.16%, dan AUC
+0.9980; spesifisitasnya 97.52% karena tiga dari 121 label sehat diprediksi
+sebagai PCOS. Perbandingan eksploratif E5−E4 menunjukkan selisih akurasi
++1.67 poin (95% CI [+0.33, +3.17]) dan F1 +1.08 poin (95% CI
+[+0.22, +2.09]). E5 saja benar pada 15 citra dan E4 saja benar pada 5 citra
+(McNemar p = 0.0414, tidak dikoreksi untuk pengujian berganda); hasil ini
+tidak digunakan untuk keputusan H2.
+
+Perbedaan E3–E5 menunjukkan bahwa mode crop dan masking berkaitan dengan
+performa yang berbeda pada test set ini; hasilnya tidak mengidentifikasi
+penyebab anatomis karena mask tidak divalidasi terhadap lokasi ovarium. ROI
+crop mengubah bidang pandang dan ukuran relatif kandidat area gelap, sedangkan
+masked input menekan piksel di luar mask pada citra penuh. E5 menghasilkan
+tiga false positive, yang menurunkan spesifisitas menjadi 97.52%. Interpretasi
+ini dibatasi oleh test set yang hanya memuat 121 label sehat (20.2%) serta
+hasil audit kemiripan pada Subbab 4.5. Table 6 merangkum keenam konfigurasi;
+perbandingan dengan studi terdahulu dibahas menggunakan nama penulis dan
+sitasi pada Subbab 4.6.
 
 **Table 6. Hasil klasifikasi enam eksperimen pada test set (n = 600).**
 
-| ID  | Preprocessing       | Segmentasi/ROI | Attention      | Acc (%) | Prec (%) | Recall (%) | F1 (%) | Spec (%) | AUC    | Param (M) | Lat. (ms CPU) |
+| ID  | Preprocessing       | Mode ROI | Attention      | Acc (%) | Prec (%) | Recall (%) | F1 (%) | Spec (%) | AUC    | Param (M) | Lat. (ms CPU) |
 | --- | ------------------- | -------------- | -------------- | ------- | -------- | ---------- | ------ | -------- | ------ | --------- | ------------- |
 | E1  | baseline            | full           | self-attention | 97.67   | 100.00   | 97.08      | 98.52  | 100.00   | 0.9968 | 11.42     | 138.86        |
 | E2  | BayesShrink         | full           | self-attention | 98.17   | 100.00   | 97.70      | 98.84  | 100.00   | 0.9976 | 11.42     | 114.08        |
@@ -491,6 +484,10 @@ memiliki tetangga dekat di split latih.
 | E4  | BayesShrink + CLAHE | roi            | self-attention | 97.00   | 100.00   | 96.24      | 98.09  | 100.00   | 0.9971 | 11.42     | 128.93        |
 | E5  | BayesShrink + CLAHE | masked         | self-attention | 98.67   | 99.37    | 98.96      | 99.16  | 97.52    | 0.9980 | 11.42     | 119.95        |
 | E6  | BayesShrink + CLAHE | roi            | cbam           | 96.33   | 100.00   | 95.41      | 97.65  | 100.00   | 0.9965 | 7.35      | 150.87        |
+
+Selisih pada narasi dihitung dari nilai metrik sebelum pembulatan; nilai di
+tabel dibulatkan dua desimal sehingga pengurangan angka tampilan dapat
+berbeda 0.01 poin persentase.
 
 ![Gambar 3. Kurva ROC dan matriks konfusi konfigurasi utama: (a) kurva ROC E4 (ROI crop), (b) matriks konfusi E4, (c) kurva ROC E5 (masked input), dan (d) matriks konfusi E5.](figures/fig3_evaluation.png)
 
@@ -503,8 +500,9 @@ pada preprocessing dan mode input yang sama. E6 memakai 7.35 juta parameter,
 35.6% lebih sedikit daripada 11.42 juta pada E4. Namun E6 hanya mencapai
 akurasi 96.33% (vs 97.00%) dan AUC 0.9965 (vs 0.9971), dengan latensi CPU
 150.87 ms (vs 128.93 ms, +17.0%). Selisih akurasi −0.67 poin persentase
-memiliki 95% CI [−2.17, +0.83] dan McNemar p = 0.50, sedangkan selisih AUC
-−0.0006 memiliki CI [−0.0023, +0.0007]; keduanya mencakup nol. Secara titik,
+memiliki 95% CI [−2.17, +0.83]. Pada uji McNemar, E6 saja benar pada 8
+citra dan E4 saja benar pada 12 citra (p = 0.50). Selisih AUC −0.0006
+memiliki CI [−0.0023, +0.0007]; kedua interval mencakup nol. Secara titik,
 penurunan akurasi 0.0067 melewati toleransi 0.005, tetapi bukti yang tegas
 adalah latensi: E6 lebih lambat 17.0%. Kriteria H3 menuntut akurasi dan AUC
 tidak turun lebih dari 0.005, parameter lebih sedikit, dan latensi tidak
@@ -520,7 +518,7 @@ gating berurutan, yaitu channel attention lalu spatial attention, pada peta
 fitur akhir sebelum pooling. Pada CPU, rangkaian operasi tersebut lebih mahal
 daripada proyeksi Q/K/V self-attention yang berjalan pada 49 token. Parameter
 dan latensi adalah dua sumbu efisiensi yang berbeda; klaim arsitektur ringan
-pada Artikel 1 [4] tanpa pengukuran latensi tidak cukup untuk menyimpulkan
+pada Tiwari dkk. [4] tanpa pengukuran latensi tidak cukup untuk menyimpulkan
 kesiapan low-resource. Table 7 merangkum keputusan ketiga hipotesis beserta
 kriterianya.
 
@@ -530,7 +528,7 @@ kriterianya.
 | --------- | ------------ | -------------------------------------------------------------------------------- | -------------- |
 | H1        | E2 vs E1     | akurasi/AUC lebih tinggi ketat tanpa regresi > 0.005                             | diterima       |
 | H2        | E4 vs E3     | AUC lebih tinggi dan F1 tidak turun > 0.005                                      | diterima       |
-| H3        | E6 vs E4     | akurasi dan AUC ≥ E4 − 0.005, parameter lebih sedikit, latensi tidak lebih besar | tidak diterima |
+| H3        | E6 vs E4     | akurasi dan AUC ≥ E4 − 0.005, parameter lebih sedikit, latensi tidak lebih besar | ditolak         |
 
 ### 4.4. Interpretasi Kualitatif dengan Grad-CAM
 
@@ -543,13 +541,13 @@ penjelasan pasca-hoc [28], dan peta fitur terakhir DenseNet-121 pada input
 Resolusi tersebut tidak cukup untuk menempatkan struktur gelap berukuran
 2–9 mm [3].
 
-Pada Gambar 4, aktivasi E4 membentuk blob kasar yang sebagian besar berada
-di area ovarium, tetapi pada beberapa sampel massa aktivasi mencapai tepi
-citra. Pola ini konsisten dengan model yang memakai informasi area ovarium
-dan tekstur sekitarnya. Namun figure ini tidak membuktikan bahwa model
-menghitung struktur ROI, tidak menunjukkan keselarasan kuantitatif dengan mask
-Otsu, dan tidak menyingkirkan kemungkinan pemanfaatan artefak tepi, penanda
-perangkat, atau korelasi dengan kelas. Karena hanya lima sampel diperiksa
+Pada Gambar 4, aktivasi E4 membentuk blob kasar pada area citra yang masuk
+ke model; pada beberapa sampel, massa aktivasi mencapai tepi citra. Heatmap
+ini tidak cukup untuk mengidentifikasi struktur anatomis yang digunakan model.
+Gambar tersebut tidak membuktikan deteksi ovarium atau struktur individual,
+tidak menunjukkan keselarasan kuantitatif dengan mask Otsu, dan tidak
+menyingkirkan kemungkinan pemanfaatan artefak tepi, penanda perangkat, atau
+korelasi dengan kelas. Karena hanya lima sampel diperiksa
 dan tidak ada kuantifikasi korelasi heatmap terhadap mask, subbab ini
 bersifat ilustratif dan tidak dipakai sebagai bukti H2.
 
@@ -559,178 +557,173 @@ bersifat ilustratif dan tidak dipakai sebagai bukti H2.
 
 ### 4.5. Audit Kemiripan Perseptual dan Sensitivitas Hasil
 
-Deduplikasi md5 pada Subbab 3.1 hanya membuang salinan byte-identik. Untuk
-mengukur kebocoran yang tersisa, setiap citra uji dibandingkan dengan seluruh
-citra latih memakai perceptual hash 64-bit: citra grayscale di-resize ke
-32×32, ditransformasi _discrete cosine transform_ (DCT) dua dimensi, lalu
-8×8 koefisien frekuensi rendah diambangkan terhadap mediannya. Jarak Hamming minimum ke citra latih
-terdekat dihitung untuk setiap citra uji dan dibandingkan dengan baseline
-pasangan acak. Split direkonstruksi dari urutan dataset, dedup keep-first,
-dan randperm seed 42; metrik E1–E6 yang dihitung ulang dari split ini sama
-dengan angka pada Table 6 sampai empat desimal, sehingga split yang diaudit
-memang split yang dilaporkan.
+Deduplikasi MD5 pada Subbab 3.1 hanya membuang salinan byte-identik. Audit
+perseptual menghitung *perceptual hash* (pHash) 64-bit dari citra grayscale
+32×32 menggunakan DCT 2D; 8×8 koefisien frekuensi rendah diambangkan terhadap
+median. Untuk setiap citra uji, jarak Hamming minimum dihitung terhadap
+seluruh 2.797 citra train. Ambang pada Table 8 merupakan kisi deskriptif
+untuk analisis sensitivitas, bukan batas klinis atau batas duplikasi yang
+telah tervalidasi.
 
-**Table 8. Distribusi jarak Hamming minimum citra uji ke citra latih
-terdekat (perceptual hash 64-bit, n = 600).**
+Pembanding satu pasangan acak tidak digunakan karena tidak sebanding dengan
+pencarian minimum terhadap ribuan kandidat. Sebagai referensi bersyarat,
+identitas 600 citra uji dipertahankan, lalu 200 train set berukuran 2.797
+disampel tanpa pengembalian dari pool 3.396 citra non-test (train aktual dan
+validasi). Sisa 599 citra menjadi validasi. Jarak minimum setiap citra uji
+dihitung terhadap semua kandidat train pada tiap resampling. Referensi ini
+mengendalikan jumlah kandidat dan query test yang sama, tetapi bukan distribusi
+nol untuk citra independen atau split pasien. Split aktual direkonstruksi dari
+urutan file, penghapusan MD5 keep-first, dan seed 42; metrik E1–E6 cocok dengan
+Table 6 hingga empat desimal.
 
-| Jarak minimum      | Jumlah citra uji | Persentase | Baseline pasangan acak |
-| ------------------ | ---------------- | ---------- | ---------------------- |
-| ≤ 0 (hash identik) | 100              | 16.7%      | 0.02%                  |
-| ≤ 2                | 212              | 35.3%      | 0.06%                  |
-| ≤ 4                | 287              | 47.8%      | 0.12%                  |
-| ≤ 6                | 340              | 56.7%      | 0.19%                  |
-| ≤ 8                | 391              | 65.2%      | 0.28%                  |
-| ≤ 10               | 443              | 73.8%      | 0.43%                  |
+**Table 8. Jarak Hamming minimum citra uji ke citra train terdekat dan
+referensi resampling train set dengan test tetap (pHash 64-bit, n = 600).**
 
-Table 8 menunjukkan pengayaan yang jauh di atas kebetulan: 56.7% citra uji
-memiliki tetangga latih pada jarak ≤ 6, sedangkan pasangan acak hanya 0.19%;
-pada jarak ≤ 10 angkanya 73.8% berbanding 0.43%. Median jarak pasangan acak
-adalah 30. Sebanyak 100 citra uji bahkan memiliki hash identik dengan citra
-latih. Pemeriksaan piksel pada 100 pasangan tersebut menemukan 13 pasangan
-dengan _mean absolute error_ (MAE) < 1 dan 33 pasangan dengan korelasi > 0.99
-setelah resize 128×128, sehingga sebagian memang citra yang sama dengan
-re-encoding atau crop berbeda, sementara sebagian lain hanya berbagi struktur
-frekuensi rendah.
+| Jarak minimum | Citra uji (n) | Persentase aktual | Referensi train-resampling: median [persentil 2.5–97.5] |
+| ------------- | ------------- | ---------------- | --------------------------------------------------------- |
+| ≤ 0           | 100           | 16.7%            | 17.2% [16.0, 18.2]                                        |
+| ≤ 2           | 212           | 35.3%            | 35.8% [34.2, 37.2]                                        |
+| ≤ 4           | 287           | 47.8%            | 48.2% [46.8, 49.5]                                        |
+| ≤ 6           | 340           | 56.7%            | 57.5% [56.3, 58.7]                                        |
+| ≤ 8           | 391           | 65.2%            | 65.7% [64.3, 66.8]                                        |
+| ≤ 10          | 443           | 73.8%            | 75.0% [73.8, 76.0]                                        |
 
-Kemiripan ini tidak tersebar merata antar kelas. Median jarak terdekat
-adalah 4 untuk citra uji PCOS dan 10 untuk citra sehat; 307 dari 479 citra
-uji PCOS memiliki tetangga pada jarak ≤ 6, sedangkan pada kelas sehat hanya
-33 dari 121. Ini berarti metrik recall dan akurasi keseluruhan lebih
-berisiko terangkat daripada spesifisitas. Klaim bahwa test set independen
-karena sudah dideduplikasi byte tidak dapat dipertahankan; yang benar adalah
-test set bebas salinan byte-identik, tetapi tidak bebas near-duplicate
-perseptual.
+Proporsi split aktual berada di dalam rentang persentil train-resampling
+pada semua ambang yang ditampilkan. Pada jarak ≤ 6, proporsinya 56.7%
+dibanding median referensi 57.5%; pada jarak ≤ 10, 73.8% dibanding 75.0%.
+Dengan jumlah kandidat dan query test yang sama, split aktual tidak
+menunjukkan tingkat kemiripan yang lebih tinggi daripada train set alternatif
+pada resampling bersyarat ini. Namun, referensi tersebut tetap berasal dari
+pool yang sama dan tidak membuktikan bahwa citra train dan test independen.
 
-Untuk menguji ketahanan hasil, metrik dihitung ulang pada 157 citra uji
-yang jarak terdekatnya > 10 (47 sehat dan 110 PCOS), yaitu subset yang
-paling tidak mirip dengan split latih.
+Pada 100 pasangan dengan jarak pHash minimum 0, pemeriksaan piksel setelah
+resize 128×128 menemukan 13 pasangan dengan MAE < 1 dan 33 dengan korelasi
+> 0.99. Hash identik tidak dengan sendirinya berarti file atau rekaman identik;
+angka pixel-level tersebut menunjukkan kemiripan kuat pada sebagian pasangan,
+tetapi tidak menetapkan asal citra. Secara deskriptif, median jarak minimum
+adalah 4 pada label PCOS dan 10 pada label sehat; 307/479 citra PCOS serta
+33/121 citra sehat memiliki tetangga train pada jarak ≤ 6. Perbedaan ini
+tidak cukup untuk menyimpulkan bahwa metrik kelas tertentu terangkat.
 
-**Table 9. Metrik pada seluruh test set dan pada subset citra uji tanpa
-tetangga latih berjarak ≤ 10.**
+Sebagai analisis sensitivitas eksploratif, metrik juga dihitung pada 157 citra
+dengan jarak minimum pHash > 10 (47 berlabel sehat dan 110 berlabel PCOS).
+Kriteria ini hanya membentuk subset kemiripan rendah; ia tidak menjamin
+kebebasan dari duplikasi atau ketergantungan sumber.
 
-| ID  | Acc penuh (%) | F1 penuh (%) | AUC penuh | Acc bersih (%) | F1 bersih (%) | AUC bersih |
-| --- | ------------- | ------------ | --------- | -------------- | ------------- | ---------- |
-| E1  | 97.67         | 98.52        | 0.9968    | 97.45          | 98.15         | 0.9983     |
-| E2  | 98.17         | 98.84        | 0.9976    | 98.09          | 98.62         | 0.9963     |
-| E3  | 94.50         | 96.43        | 0.9970    | 96.18          | 97.20         | 0.9963     |
-| E4  | 97.00         | 98.09        | 0.9971    | 96.82          | 97.67         | 0.9959     |
-| E5  | 98.67         | 99.16        | 0.9980    | 98.09          | 98.62         | 0.9990     |
-| E6  | 96.33         | 97.65        | 0.9965    | 96.18          | 97.20         | 0.9934     |
+**Table 9. Metrik pada test set penuh dan subset dengan jarak pHash minimum > 10.**
 
-Pada subset bersih, performa tidak runtuh: akurasi tetap 96.18–98.09%.
-Namun keunggulan yang dilaporkan pada seluruh test set menyusut. Selisih F1
-E4−E3 turun dari +1.66 menjadi +0.47 poin, dan selisih AUC berubah dari
-+0.0001 menjadi −0.0004; McNemar pada subset ini tidak signifikan (p = 1.00).
-E5 juga tidak lagi unggul tunggal pada akurasi: E2 dan E5 sama-sama mencapai
-98.09%. Perbandingan E5−E4 pada subset bersih tidak signifikan (McNemar
-p = 0.63). Dengan ambang yang lebih ketat (> 12, n = 123), urutan berubah
-lagi: E1 dan E2 mencapai akurasi 99.19%, sedangkan E5 98.37%. Subset
-berukuran kecil (47 citra sehat) membuat interval lebar, sehingga hasil ini
-tidak boleh dibaca sebagai bukti bahwa preprocessing tidak berguna. Yang
-dapat disimpulkan adalah bahwa besarnya manfaat dan peringkat model pada
-Table 6 bergantung pada komposisi near-duplicate test set dan tidak stabil
-pada citra yang lebih independen.
+| ID  | Acc penuh (%) | F1 penuh (%) | AUC penuh | Acc pHash > 10 (%) | F1 pHash > 10 (%) | AUC pHash > 10 |
+| --- | ------------- | ------------ | --------- | ------------------ | ----------------- | -------------- |
+| E1  | 97.67         | 98.52        | 0.9968    | 97.45              | 98.15             | 0.9983         |
+| E2  | 98.17         | 98.84        | 0.9976    | 98.09              | 98.62             | 0.9963         |
+| E3  | 94.50         | 96.43        | 0.9970    | 96.18              | 97.20             | 0.9963         |
+| E4  | 97.00         | 98.09        | 0.9971    | 96.82              | 97.67             | 0.9959         |
+| E5  | 98.67         | 99.16        | 0.9980    | 98.09              | 98.62             | 0.9990         |
+| E6  | 96.33         | 97.65        | 0.9965    | 96.18              | 97.20             | 0.9934         |
 
-Temuan ini mengubah status test set, bukan seluruh hasil. Performa tinggi
-pada citra bersih menunjukkan bahwa model tidak sepenuhnya bergantung pada
-near-duplicate, tetapi angka pada Table 6 harus dibaca sebagai batas atas
-yang optimistis. Perbaikan yang paling menentukan adalah split berbasis klaster
-near-duplicate, bukan sekadar deduplikasi byte, dan replikasi pada split
-tersebut. Tanpa itu, perbandingan E3–E5 tetap merupakan perbandingan pada
-benchmark yang sama, tetapi bukan estimasi performa pada populasi citra
-baru.
+Pada subset kemiripan rendah, selisih F1 E4−E3 adalah +0.48 poin persentase,
+dengan paired-bootstrap 95% CI [−1.49, +2.68]; selisih AUC adalah −0.0004
+(95% CI [−0.0031, +0.0015]). McNemar mencatat E4 saja benar pada 3 citra dan
+E3 saja benar pada 2 citra (p = 1.00); uji ini menilai kesalahan klasifikasi
+berpasangan, bukan selisih F1. Untuk E5−E4, McNemar mencatat 3 berbanding 1
+citra yang hanya benar pada masing-masing model (p = 0.63). Analisis subset
+ini bersifat eksploratif, berukuran kecil, dan tidak menggantikan evaluasi
+pada split yang dikelompokkan menurut sumber atau pasien.
+
+Hasil audit menunjukkan bahwa jarak pHash dekat umum terjadi pada pembagian
+acak citra dari pool ini, tetapi tidak membuktikan apakah citra dekat berasal
+dari pasien atau rekaman yang sama. Karena itu metrik Table 6 berpotensi
+dipengaruhi kemiripan antar-split, namun tidak dapat disebut sebagai batas
+atas statistik atau sebagai estimasi performa pasien-independen. Evaluasi
+berdasarkan identitas pasien/rekaman, jika metadata dapat diperoleh, atau
+pemisahan klaster citra yang terverifikasi diperlukan untuk menjawab
+pertanyaan generalisasi tersebut.
 
 ### 4.6. Perbandingan dengan Studi Terdahulu
 
-Konfigurasi terbaik pada penelitian ini, E5, mencapai akurasi 98.67% dan AUC
-0.9980; E2 (denoising tanpa pembangkitan ROI) mencapai 98.17% dan AUC 0.9976.
-Artikel 1 [4] melaporkan 99.13% pada dataset yang sama. Artikel tersebut
-menyatakan bahwa dataset sengaja mempertahankan duplikasi, dengan lebih dari
-1.956 kelompok duplikat, dan tidak melaporkan deduplikasi sebelum split.
-Sebaliknya, penelitian ini membuang 7.788 salinan byte-identik dan masih
-menemukan kemiripan perseptual yang tinggi (Subbab 4.5). Kedua angka karena
-itu dihasilkan dari protokol evaluasi yang tidak sebanding, sehingga
-selisihnya tidak dapat ditafsirkan sebagai keunggulan salah satu metode.
-Angka 99.13% juga tidak disertai interval kepercayaan atau audit duplikasi,
-sehingga tidak dapat dijadikan acuan tunggal. Selisih terhadap Artikel 2 [5]
-tidak dapat ditafsirkan karena dataset dan komposisi kelasnya berbeda.
+E5 mencapai akurasi 98.67% dan AUC 0.9980; E2 mencapai akurasi 98.17% dan
+AUC 0.9976 pada test set penelitian ini. Tiwari dkk. [4] melaporkan akurasi
+99.13% pada dataset yang sama dan menyatakan bahwa data memuat kelompok
+duplikat; naskah mereka tidak melaporkan deduplikasi sebelum split. Penelitian
+ini menghapus 7.788 salinan byte-identik, tetapi audit pHash menunjukkan bahwa
+kemiripan lintas-split umum terjadi pada random split dari pool ini. Karena
+prosedur deduplikasi dan evaluasinya tidak sebanding, selisih angka akurasi
+tidak dapat ditafsirkan sebagai keunggulan salah satu metode. Angka 99.13%
+dipakai sebagai konteks, bukan sebagai tolok ukur yang setara. Perbandingan
+dengan Sundari dkk. [5] juga terbatas karena dataset dan komposisi datanya
+berbeda.
 
-Yang dapat dibandingkan secara adil adalah baseline internal: E1 tanpa
-denoising dan tanpa pembangkitan ROI mencapai 97.67%. Pada dataset ini tugas
-klasifikasi mendekati plafon, sehingga ruang perbaikan yang tersedia hanya
-beberapa poin persentase; efek denoising (+0.50 poin) dan pembangkitan ROI
-(+1.66 poin F1 dari E3 ke E4 pada seluruh test set, +0.47 poin pada subset
-bersih) karena itu lebih bermakna sebagai bukti peran preprocessing daripada
-sebagai klaim keunggulan absolut. Penelitian ini juga melaporkan parameter
-dan latensi CPU (114–151 ms) yang tidak disertakan Artikel 1 [4], sehingga
-perbandingan efisiensi dapat dilakukan secara terbuka.
+Perbandingan utama dalam penelitian ini adalah antar-konfigurasi pada split
+yang sama. E1 mencapai akurasi 97.67%; E2 berbeda +0.50 poin. Perubahan
+performa pada E3–E5 perlu dibaca bersama interval ketidakpastian pada Subbab
+4.2 dan analisis sensitivitas pada Subbab 4.5. Hasil hanya mendukung
+pernyataan tentang benchmark tingkat citra ini. Pengukuran parameter dan
+latensi merupakan latensi model saja pada satu sesi CPU, bukan evaluasi
+deployment pada perangkat sasaran.
 
 ### 4.7. Batasan dan Ancaman Validitas
 
-1. Kontrol duplikat utama hanya memakai hash byte-identik. Audit perceptual
-   hash pada Subbab 4.5 menemukan bahwa 56.7% citra uji memiliki tetangga
-   latih pada jarak Hamming ≤ 6, dan pengaruhnya lebih besar pada kelas PCOS.
-   Split berbasis klaster near-duplicate, atau split level pasien bila
-   metadata tersedia, adalah perbaikan paling penting berikutnya.
-2. Eksperimen memakai satu seed, satu run, dan early stopping yang cepat.
-   E4 dan E6 berhenti pada epoch terbaik ke-2, E3 pada epoch ke-7, sementara
-   kurva validasi berfluktuasi; hasil satu run rentan terhadap variasi
-   inisialisasi. Toleransi verdict 0.005 berada dekat rentang noise, dan
-   bootstrap CI pada Subbab 4.1–4.3 hanya menangkap variabilitas sampling
-   test, bukan variabilitas pelatihan. Replikasi multi-seed (minimum tiga)
-   perlu dijadwalkan.
-3. Test set berukuran kecil (600 citra: 479 PCOS, 121 sehat). Satu kesalahan
-   setara dengan 0.17 poin akurasi. Margin AUC H2 (0.0001) jauh lebih kecil
-   dari perubahan yang dapat dipicu variasi satu run, sehingga verdict H2
-   bertumpu pada selisih F1 (+1.66 poin pada seluruh test set), bukan pada
-   AUC, dan selisih itu menyusut menjadi +0.47 poin pada subset bersih.
-4. Ketimpangan kelas 4:1 membuat akurasi murni menyesatkan; karena itu
-   specificity, F1, dan AUC dilaporkan bersamaan.
-5. Mask tidak memiliki ground-truth dan secara konstruksi adalah detektor
-   area gelap, bukan segmentasi folikel. Kualitas mask hanya dinilai secara
-   kualitatif dan melalui statistik ROI; tidak ada metrik Dice klinis, dan
-   arah coverage antar kelas tidak konsisten dengan deteksi ROI ovarium.
-6. Latensi hanya diukur pada CPU Colab, dan identitas CPU tidak tercatat.
-   Angka 114–151 ms bukan representasi perangkat target; angka itu sah untuk
-   perbandingan relatif antar model pada sesi yang sama. Uji pada perangkat
-   keras sasaran tetap diperlukan untuk klaim low-resource.
-7. Scope penelitian tidak mencakup fusi multimodal (G1), validasi antar
-   dataset (G2), dan kuantifikasi ketidakpastian (G3). Angka 99.72% dari
-   titik awal proyek dikenali sebagai kebocoran test set (81% test set
-   memiliki salinan identik di train) dan tidak dipakai sebagai hasil.
+1. Pembagian dilakukan pada tingkat citra dan tidak stratified; metadata
+   pasien atau rekaman tidak tersedia dalam berkas yang dianalisis. Referensi
+   train-resampling dengan identitas test tetap menunjukkan bahwa tingkat
+   pHash dekat split aktual tidak lebih tinggi daripada resampling alternatif
+   dalam pool yang sama, tetapi tidak mengungkap asal pasangan atau
+   independensi pasien. Pengaruh kemiripan terhadap metrik tidak dapat
+   dikuantifikasi dari audit ini.
+2. Setiap konfigurasi memakai satu seed dan satu run. Bootstrap pada tingkat
+   citra hanya menangkap variasi sampling test, bukan variasi inisialisasi
+   atau pelatihan. Replikasi multi-seed dan evaluasi pada split yang
+   dikelompokkan menurut pasien/rekaman, jika metadata tersedia, diperlukan.
+3. Test set kecil (600 citra: 479 berlabel PCOS, 121 sehat); satu kesalahan
+   mengubah akurasi sebesar 0.17 poin. AUC E4 hanya 0.0001 di atas E3 dan
+   interval selisihnya mencakup nol. H2 diterima sesuai aturan operasional,
+   sementara F1 E4−E3 pada subset pHash > 10 memiliki 95% CI yang juga
+   mencakup nol.
+4. Rasio kelas train sekitar 4:1. Karena itu akurasi dibaca bersama
+   precision, recall, F1, spesifisitas, dan AUC; bobot loss dihitung dari
+   distribusi kelas train.
+5. Mask tidak memiliki anotasi ground-truth. Ia merupakan kandidat area
+   gelap berbasis intensitas, bukan segmentasi ovarium tervalidasi. Statistik
+   region dan contoh overlay tidak menggantikan evaluasi terhadap anotasi
+   anatomis.
+6. Latensi yang dilaporkan hanya mengukur forward model pada CPU dalam satu
+   sesi, bukan preprocessing atau keseluruhan pipeline. Identitas CPU dan
+   jumlah thread tidak tercatat, sehingga angka tersebut bukan benchmark
+   perangkat sasaran.
+7. Repo yang digunakan tidak menjelaskan prosedur penetapan label klinis.
+   Hasil dipahami sebagai klasifikasi label dataset, bukan diagnosis klinis.
+   Pernyataan etik dan ketersediaan kode perlu mengikuti dokumentasi dataset,
+   kebijakan jurnal, dan keputusan penulis sebelum pengiriman.
 
 ## 5. Kesimpulan
 
-Penelitian ini menguji tiga klaim yang ditinggalkan tanpa bukti oleh studi
-pendahulu pada satu dataset dan satu pipeline yang sama. Pertama, wavelet
-denoising BayesShrink meningkatkan performa klasifikasi meski kecil:
-akurasi 97.67% menjadi 98.17% dan AUC 0.9968 menjadi 0.9976, sejalan dengan
-perubahan citra yang minimal (PSNR ±51 dB). Bukti ini lemah karena interval
-selisih akurasinya mencakup nol; verdict H1 bertumpu pada aturan prespecified,
-bukan pada signifikansi statistik. Kedua, pembatasan area ovarium lewat ROI
-dari mask area gelap bermanfaat pada test set ini: ROI crop memulihkan
-akurasi dari 94.50% (E3) ke 97.00% (E4) dan menaikkan F1 sebesar 1.66 poin,
-sementara masked input memberi hasil tertinggi (98.67% akurasi, F1 99.16%,
-AUC 0.9980) dengan konsekuensi tiga false positive. Namun audit perceptual
-hash menunjukkan 56.7% citra uji memiliki tetangga dekat di split latih, dan
-pada 157 citra yang paling tidak mirip keunggulan F1 menyusut menjadi 0.47
-poin serta tidak terpisah dari nol. Manfaat preprocessing karena itu sah
-sebagai perbandingan internal pada benchmark yang sama, tetapi belum menjadi
-estimasi performa pada citra independen. Ketiga, klaim attention ringan tidak
-terbukti: CBAM memakai 35.6% parameter lebih sedikit tetapi 17.0% lebih
-lambat pada CPU, sehingga H3 ditolak terutama karena biaya inferensi, bukan
-karena penurunan akurasi yang signifikan.
+Penelitian ini mengukur tiga aspek pada satu benchmark: BayesShrink,
+pembangkitan ROI kandidat berbasis area gelap, dan perbandingan self-attention
+dengan CBAM. E2 memperoleh akurasi 98.17% dibanding 97.67% pada E1, tetapi
+selisih +0.50 poin memiliki 95% CI [−0.50, +1.67]; H1 diterima hanya menurut
+kriteria operasional yang ditetapkan. Untuk H2, E4 memperoleh akurasi 97.00%
+dan F1 98.09% dibanding 94.50% dan 96.43% pada E3. H2 memenuhi aturan
+operasional, namun selisih AUC hanya +0.0001 dengan interval yang mencakup
+nol. E5 mencapai nilai tertinggi pada test set penuh (akurasi 98.67%, F1
+99.16%, AUC 0.9980), tetapi tetap merupakan hasil pembanding sekunder.
 
-Kesimpulan ini berlaku dalam batas desain yang dinyatakan sejak awal: satu
-split level citra dengan near-duplicate perseptual yang belum dikontrol
-sepenuhnya, satu seed, satu run per eksperimen, dataset tunggal, dan
-ketimpangan kelas 4:1 dengan test set 600 citra. Split berbasis klaster
-near-duplicate, replikasi multi-seed, validasi antar dataset, split level
-pasien, kuantifikasi ketidakpastian, dan pengujian pada perangkat target
-adalah langkah berikutnya untuk menguji ketahanan temuan. Pengukuran ablasi
-yang tidak disertakan Artikel 1 maupun 2 membuat klaim denoising,
-pembangkitan ROI, dan efisiensi attention di sini dapat diperiksa ulang dari
-angka yang dilaporkan.
+Audit pHash dengan 200 train-resampling yang mempertahankan identitas test
+menunjukkan bahwa 56.7% citra uji pada split aktual memiliki tetangga train
+berjarak ≤6, dibanding median referensi 57.5%. Pada subset kemiripan rendah dengan
+jarak minimum >10, selisih F1 E4−E3 adalah +0.48 poin dengan 95% CI
+[−1.49, +2.68]. Audit ini tidak membuktikan kebocoran atau independensi
+pasien; hasil klasifikasi tetap terbatas pada pembagian data tingkat citra
+yang digunakan. CBAM memiliki 35.6% lebih sedikit parameter tetapi latensi
+model-only CPU 17.0% lebih tinggi pada sesi pengukuran, sehingga H3 ditolak
+berdasarkan kriteria efisiensi yang ditetapkan, bukan karena perbedaan
+akurasi yang terbukti signifikan.
+
+Kesimpulan perlu diuji kembali melalui split berdasarkan pasien/rekaman atau
+klaster sumber yang tervalidasi, replikasi multi-seed, dan evaluasi eksternal.
+Mask kandidat area gelap juga memerlukan validasi anatomis sebelum disebut
+sebagai ROI ovarium. Karena dokumentasi lokal tidak menetapkan asal klinis
+label, hasil ini ditafsirkan sebagai klasifikasi label dataset, bukan
+kemampuan diagnosis klinis.
 
 ## Konflik Kepentingan
 
@@ -741,6 +734,18 @@ Penulis menyatakan tidak ada konflik kepentingan dalam penelitian ini.
 Penulis mengucapkan terima kasih kepada penyedia PCOS-XAI Ultrasound:
 Real-World Training Dataset di Kaggle yang telah menyediakan data secara
 terbuka untuk penelitian ini.
+
+## Ketersediaan Data dan Kode
+
+Dataset tersedia melalui sumber yang dirujuk pada [9]. Kode dan konfigurasi
+analisis akan ditautkan ke rilis publik berversi sebelum pengiriman naskah
+[FILL: URL rilis/versi yang memuat perubahan ini].
+
+## Pernyataan Etik
+
+[FILL: konfirmasi kewajiban atau persetujuan etik berdasarkan dokumentasi
+penyedia dataset dan kebijakan institusi; jangan menyatakan pengecualian tanpa
+konfirmasi.]
 
 ## Daftar Pustaka
 

@@ -24,52 +24,106 @@ segmentasi otomatis fallback ke threshold persentil gelap.
 
 ## Struktur Proyek
 
+Dokumentasi rinci alur eksekusi dari `main.py` hingga peran setiap file tersedia di [`ARCHITECTURE.md`](ARCHITECTURE.md).
+
 ```
 pcos-classification/
 ├── datasets/
-│   ├── infected/              # 6.784 citra PCOS
-│   └── noninfected/           # 5.000 citra sehat
+│   ├── infected/                  # 6.784 citra PCOS (mentah)
+│   └── noninfected/               # 5.000 citra sehat (mentah)
 ├── src/
-│   ├── dataset.py             # Custom Dataset & DataLoader (full/roi/masked)
-│   ├── preprocessing/         # Tahap PCD: enhancement, denoise, segmentasi, metrik
-│   │   ├── wavelet.py         # Wavelet denoising (BayesShrink)
-│   │   ├── segmentation.py    # Segmentasi folikel unsupervised (Otsu/adaptive + morfologi)
-│   │   └── quality.py         # Enhancement CLAHE, metrik PSNR/SSIM
-│   ├── train.py               # Training pipeline
-│   ├── evaluate.py            # Metrics & visualisasi
-│   ├── gradcam.py             # Grad-CAM visualisasi (custom)
-│   └── models/
-│       ├── attention.py       # Attention modules (Self-Attn, SE-Net, CBAM, Transformer)
-│       └── densenet121.py     # DenseNet-121 + Attention
+│   ├── cli.py                     # Parser argumen CLI & build_config
+│   ├── device.py                  # Resolusi device (auto / cuda / cpu)
+│   ├── dataset.py                 # PCOSDataset (dedup MD5, cache, full/roi/masked)
+│   ├── preprocessing/             # Tahap PCD: enhancement, denoise, segmentasi, metrik
+│   │   ├── quality.py             # Enhancement CLAHE, metrik PSNR/SSIM
+│   │   ├── wavelet.py             # Wavelet denoising BayesShrink (db4, level 3)
+│   │   └── segmentation.py        # Segmentasi folikel unsupervised (Otsu/adaptive + morfologi)
+│   ├── models/
+│   │   ├── attention.py           # SelfAttention, SEAttention, CBAMAttention, TransformerAttention
+│   │   └── densenet121.py         # DenseNet121Attention (backbone + attention + MLP head)
+│   ├── train.py                   # Training pipeline (AMP, pos_weight, scheduler, early stopping)
+│   ├── evaluate.py                # Evaluasi metrik diagnostik & visualisasi kurva
+│   ├── gradcam.py                 # Grad-CAM custom (hook denseblock4, dukungan 1-logit)
+│   └── run_summary.py             # Serialisasi run_summary.json
 ├── experiments/
-│   ├── run_matrix.py          # Runner matriks eksperimen E1-E6
-│   └── evaluate_quality.py    # Evaluasi PSNR/SSIM + statistik ROI (tanpa training)
-├── checkpoints/               # Model checkpoints
+│   ├── experiments.yml            # Definisi single source of truth matriks E1-E6
+│   ├── exp_config.py              # Loader & validator konfigurasi YAML
+│   ├── hypotheses.py              # Evaluasi deskriptif H1-H3 & agregasi multi-seed
+│   ├── run_matrix.py              # Runner matriks E1-E6 + benchmark latency CPU
+│   ├── evaluate_quality.py        # Evaluasi PSNR/SSIM + statistik ROI (tanpa training)
+│   ├── audit_near_duplicates.py   # Audit kemiripan perseptual pHash lintas-split
+│   └── sensitivity_analysis.py    # Analisis sensitivitas subset bersih, bootstrap, McNemar
+├── tests/                         # Unit tests & negative tests pipeline
+├── checkpoints/                   # Model checkpoints (single run)
+├── ARCHITECTURE.md                # Dokumentasi arsitektur kode & pemodelan end-to-end
 ├── requirements.txt
-└── main.py
+└── main.py                        # Titik masuk single run
 ```
+
+## Arsitektur Pemodelan
+
+### 1. Aliran Tensor End-to-End (`DenseNet121Attention`)
+
+Model klasifikasi biner diimplementasikan pada kelas `DenseNet121Attention` (`src/models/densenet121.py`). Untuk input citra standar `(B, 3, 224, 224)`:
+
+```
+Input (B, 3, 224, 224)
+  │
+  ▼
+DenseNet-121 Backbone (IMAGENET1K_V1, classifier diganti nn.Identity())
+  │  └─ features + norm5 ─────────────────────────► (B, 1024, 7, 7)
+  ▼
+F.relu(..., inplace=True) ────────────────────────► (B, 1024, 7, 7)
+  │
+  ├── [use_2d=True: se_net / cbam] ───────────────► Attention 2D pada (B, 1024, 7, 7)
+  │
+  └── [use_2d=False: self_attention / transformer]
+         └─ flatten(2).transpose(1, 2) ───────────► (B, 49, 1024)  [N = 7×7 token spasial]
+         └─ Attention Sekuens ────────────────────► (B, 49, 1024)
+         └─ transpose(1, 2).reshape(B, 1024, 7, 7)► (B, 1024, 7, 7)
+  │
+  ▼
+F.adaptive_avg_pool2d(..., 1) + flatten ──────────► (B, 1024)
+  │
+  ▼
+Classifier Head: Linear(1024→256) → ReLU → Dropout(0.3) → Linear(256→1)
+  │
+  ▼
+Logit Biner (B, 1)  ──► Training: BCEWithLogitsLoss(pos_weight)
+                    ──► Inferensi: sigmoid(logit) > 0.5
+```
+
+Poin desain penting pada arsitektur ini:
+
+- **Penghapusan Head ImageNet**: `backbone.classifier` (`Linear(1024, 1000)`) diganti `nn.Identity()` agar `1.025.000` parameter mati tidak ikut terhitung; total parameter `backbone.features` murni adalah **6.953.856**.
+- **Attention Sebelum Pooling**: Modul attention ditempatkan di atas peta fitur `7×7` sebelum `adaptive_avg_pool2d` (bukan setelah pooling), sehingga `SelfAttention` dan `TransformerAttention` beroperasi pada **49 token spasial** (`7×7`) dan tidak mengalami degenerasi bobot softmax konstan `1.0`. Modul `SelfAttention` dan `TransformerAttention` juga memvalidasi `N >= 2`.
+- **Head Klasifikasi Logit Tunggal**: `classifier` (`262.657` parameter) menghasilkan satu logit mentah `(B, 1)` tanpa aktivasi sigmoid di dalam `forward()`, karena `BCEWithLogitsLoss` menggabungkan sigmoid dan log-loss secara stabil secara numerik.
+
+### 2. Perbandingan Modul Attention (`src/models/attention.py`)
+
+| Mekanisme (`--attention`) | Kelas                  | Bentuk Input      | Komponen Inti                                                                                | Params Attention | Total Params Model |
+| :------------------------ | :--------------------- | :---------------- | :------------------------------------------------------------------------------------------- | ---------------: | -----------------: |
+| **`self_attention`**      | `SelfAttention`        | `(B, 49, 1024)`   | Multi-head Q, K, V (`8` head, `head_dim=128`), `proj`, residual + `LayerNorm(1024)`          |        4.200.448 |     **11.416.961** |
+| **`se_net`**              | `SEAttention`          | `(B, 1024, 7, 7)` | Squeeze `AdaptiveAvgPool2d(1)` → `Linear(1024→64→1024)` + `Sigmoid`                          |          131.072 |      **7.347.585** |
+| **`cbam`**                | `CBAMAttention`        | `(B, 1024, 7, 7)` | `ChannelGate` (Avg+Max pool, shared MLP `1024→64→1024`) → `SpatialGate` (`Conv2d(2→1, k=7)`) |          131.170 |      **7.347.683** |
+| **`transformer`**         | `TransformerAttention` | `(B, 49, 1024)`   | 2 lapis `TransformerEncoderLayer` (`8` head, `dim_feedforward=4096`) + `LayerNorm(1024)`     |       25.194.496 |     **32.411.009** |
+
+### 3. Alur Preprocessing, Loss, & Interpretabilitas
+
+1. **Deduplikasi & Preprocessing Deterministik (`src/dataset.py`)**: Sebelum split `70% / 15% / 15%`, salinan byte-identik dibuang dengan MD5 keep-first. Pada tiap citra, preprocessing dijalankan berurutan: `enhance` (CLAHE kisi `8×8`, `clip=2.0`) → `wavelet_denoise` (BayesShrink `db4` level 3 dengan guard `sigma <= 0`) → `segment` (Otsu/adaptive pada skala kerja `224×224` lalu di-upscale ke ukuran asli) → `input_mode` (`full`, `roi` crop + padding `8 px`, atau `masked`). Hasil deterministik `(image, mask)` di-cache in-memory sebelum augmentasi acak (`RandomRotation`, `RandomHorizontalFlip`, `RandomResizedCrop`).
+2. **Penanganan Ketimpangan Kelas (`src/train.py`)**: Pasca-deduplikasi, rasio kelas latih sekitar `1:4` (`noninfected : infected`). `compute_pos_weight` menghitung `n_negatif / n_positif` hanya dari split train untuk `BCEWithLogitsLoss`, disertai AMP FP16 (`cuda`), optimizer `Adam(lr=1e-4, weight_decay=1e-4)`, `ReduceLROnPlateau`, dan early stopping (`patience=10`).
+3. **Grad-CAM Satu Logit (`src/gradcam.py`)**: Hook forward/backward dipasang pada `backbone.features.denseblock4` (`(B, 1024, 7, 7)`). Untuk prediksi PCOS (`sigmoid > 0.5`), gradien dihitung dari `+logit`; untuk prediksi Normal, gradien dihitung dari `-logit` agar peta aktivasi pendukung kelas Normal tidak terpotong `ReLU`.
+
+Untuk penelusuran kode langkah demi langkah dari `main.py` sampai seluruh skrip eksperimen dan pengujian, lihat [`ARCHITECTURE.md`](ARCHITECTURE.md).
 
 ## Fitur
 
-### Attention Mechanisms (Perbandingan)
-
-| Mekanisme          | Parameters | Prinsip Kerja                  |
-| ------------------ | ---------- | ------------------------------ |
-| **Self-Attention** | 11.4M      | Q, K, V multi-head (Artikel 1) |
-| **SE-Net**         | 7.3M       | Channel-wise attention         |
-| **CBAM**           | 7.3M       | Channel + Spatial attention    |
-| **Transformer**    | 32.4M      | Patch-based attention          |
-
-### Model Arsitektur
-
-- **DenseNet-121 + Attention** - Backbone utama (11.4M params dengan self-attention)
-
-### Advanced Features
-
-- **Grad-CAM** - Visual heatmap untuk interpretasi model (implementasi custom)
-- **Mixed Precision (AMP)** - Training float16 untuk percepatan
-- **Wavelet Denoising** - preprocessing BayesShrink (opsional)
-- **Segmentasi folikel unsupervised** - Otsu/adaptive + morfologi, mode input full/roi/masked
+- **Backbone + 4 Varian Attention**: `DenseNet121Attention` mendukung `self_attention`, `se_net`, `cbam`, dan `transformer` pada peta fitur spasial sebelum pooling.
+- **Grad-CAM** - Visual heatmap untuk interpretasi model (implementasi custom pada `denseblock4`, mendukung kelas PCOS dan Normal pada model satu logit).
+- **Mixed Precision (AMP)** - Training float16 (`GradScaler` + `autocast`) untuk percepatan di GPU CUDA.
+- **Wavelet Denoising** - Preprocessing BayesShrink `db4` level 3 dengan guard `sigma <= 0` (opsional via `--denoise`).
+- **Segmentasi folikel unsupervised** - Otsu (dengan fallback persentil gelap) / adaptive mean + pembersihan morfologi pada skala kerja `224×224`, mendukung mode input `full` / `roi` / `masked`.
 
 ## Instalasi
 
@@ -188,17 +242,17 @@ sama. `--remeasure-latency` memaksa pengukuran ulang.
 
 Flag `run_matrix.py` yang sering dipakai:
 
-| Flag                | Default | Deskripsi                                                          |
-| ------------------- | ------- | ------------------------------------------------------------------ |
-| `--seeds`           | kosong  | Seed koma-pisah; mengaktifkan layout `seed-<n>/` dan agregasi      |
-| `--seed`            | YAML    | Seed tunggal untuk mode satu run (tidak untuk verdict)             |
-| `--only`            | semua   | Subset eksperimen, mis. `E1,E2`                                    |
-| `--aggregate-only`  | `false` | Agregasi `seed-*/results.csv` tanpa training                       |
-| `--latency-rounds`  | `5`     | Jumlah putaran benchmark latency                                   |
-| `--latency-repeats` | `20`    | Jumlah forward per putaran benchmark                               |
-| `--remeasure-latency` | `false` | Abaikan `latency.json` dan ukur ulang                            |
-| `--dry-run`         | `false` | Cetak perintah `main.py` per seed tanpa menjalankannya             |
-| `--out-dir`         | YAML    | Timpa direktori akar hasil                                         |
+| Flag                  | Default | Deskripsi                                                     |
+| --------------------- | ------- | ------------------------------------------------------------- |
+| `--seeds`             | kosong  | Seed koma-pisah; mengaktifkan layout `seed-<n>/` dan agregasi |
+| `--seed`              | YAML    | Seed tunggal untuk mode satu run (tidak untuk verdict)        |
+| `--only`              | semua   | Subset eksperimen, mis. `E1,E2`                               |
+| `--aggregate-only`    | `false` | Agregasi `seed-*/results.csv` tanpa training                  |
+| `--latency-rounds`    | `5`     | Jumlah putaran benchmark latency                              |
+| `--latency-repeats`   | `20`    | Jumlah forward per putaran benchmark                          |
+| `--remeasure-latency` | `false` | Abaikan `latency.json` dan ukur ulang                         |
+| `--dry-run`           | `false` | Cetak perintah `main.py` per seed tanpa menjalankannya        |
+| `--out-dir`           | YAML    | Timpa direktori akar hasil                                    |
 
 `--seeds` dan `--seed` tidak boleh dipakai bersamaan. Seed duplikat, kosong,
 atau bukan bilangan bulat ditolak sebelum training dimulai.
